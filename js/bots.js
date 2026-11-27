@@ -60,7 +60,8 @@ export class Bot {
     this.nextAt = t + this.rand(300, 900);
   }
 
-  dist(word) { return this.game.targetDist.get(word) ?? 99; }
+  // Bots steer by distances through the round's word level, falling back to true distance.
+  dist(word) { const g = this.game; return g.levelDist.get(word) ?? ((g.targetDist.get(word) ?? 96) + 3); }
 
   decide() {
     const g = this.game;
@@ -82,10 +83,17 @@ export class Bot {
     }
 
     // Choose a parent: greedy bots go for the closest node, others wander by warmth.
-    const scored = nodes.map(n => {
-      const moves = g.dict.neighbors(n.word, { smartOnly: true }).filter(w => !g.words.has(w));
+    // Bots only play words from the round's word level (Simple / Everyday / Advanced), preferring
+    // the most basic words on Simple. Only if no word on the tree has such a move do they reach
+    // for everyday words, so they never get stuck.
+    const open = (n, within) => g.dict.neighbors(n.word, { within }).filter(w => !g.words.has(w));
+    const score = (fallback) => nodes.map(n => {
+      let moves = fallback ? open(n, g.dict.smart) : g.preferred ? open(n, g.preferred) : [];
+      if (!moves.length && !fallback) moves = open(n, g.vocab);
       return { n, moves, d: this.dist(n.word) };
     }).filter(s => s.moves.length);
+    let scored = score(false);
+    if (!scored.length) scored = score(true);
     if (!scored.length) return null;
 
     const greedy = g.rng() < this.skill.greed;

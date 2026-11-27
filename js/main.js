@@ -1,7 +1,7 @@
 import { Game, POWER_INFO, DIFFICULTY } from './engine.js';
 import { Bot, BOT_NAMES, BOT_SKILL } from './bots.js';
 import { Board } from './board.js';
-import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS } from './levels.js';
+import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS, WORD_LEVELS } from './levels.js';
 import { getDict, hamming, matches } from './dict.js';
 import { store } from './storage.js';
 import { sfx } from './audio.js';
@@ -36,13 +36,25 @@ document.addEventListener('click', (e) => {
   if (go) { sfx.unlock(); if (round) endRoundCleanup(); closeModal(); show(go.dataset.go); }
 });
 
+// ---------- word level (vocabulary) ----------
+const vocab = () => (WORD_LEVELS[store.get().vocab] ? store.get().vocab : 'everyday');
+const dailyKey = (d) => d.key + (d.vocab === 'everyday' ? '' : ':' + d.vocab);
+/** Segmented Simple / Everyday / Advanced control, shared by home, Quick Play and Bot Duel. */
+function vocabPicker(el, onChange) {
+  const cur = vocab();
+  el.innerHTML = `<label>Word level</label><div class="seg vocab-seg">${Object.entries(WORD_LEVELS).map(([k, v]) =>
+    `<button class="${k === cur ? 'on' : ''}" data-vocab="${k}"><b>${v.icon} ${v.label}</b><small>${v.desc}</small></button>`).join('')}</div>`;
+  for (const b of $$('[data-vocab]', el)) b.addEventListener('click', () => { store.set({ vocab: b.dataset.vocab }); onChange(); });
+}
+
 function renderHome() {
+  vocabPicker($('#vocab-home'), renderHome);
   const s = store.get();
   $('#player-name').value = s.name;
   const stars = Object.values(s.progress).reduce((a, p) => a + p.stars, 0);
   $('#home-campaign-sub').textContent = stars ? `★ ${stars} / ${ALL_LEVELS.length * 3} stars earned` : `${ALL_LEVELS.length} handcrafted levels`;
-  const d = dailyPuzzle();
-  const done = s.daily[d.key];
+  const d = dailyPuzzle(undefined, vocab());
+  const done = s.daily[dailyKey(d)];
   $('#home-daily-sub').textContent = done ? `#${d.number} solved in ${done.steps} steps ✓` : `Puzzle #${d.number} · ${DIFFICULTY[d.difficulty].label}`;
   const dr = Object.values(s.duel || {}).reduce((a, d) => ({ w: a.w + d.w, l: a.l + d.l }), { w: 0, l: 0 });
   $('#home-duel-sub').textContent = dr.w + dr.l ? `Duel record ${dr.w}W – ${dr.l}L` : '1-on-1 vs a bot · timed rounds';
@@ -104,6 +116,7 @@ function renderQuick() {
       ['coop', '🤝 Co-op Swarm', 'Everyone grows one tree vs the clock'],
       ['race', '🏁 Branch Race', 'First to the Crown wins'],
       ['solo', '🧘 Solo', 'Just you and the tree']], quick.mode)}</div>
+    <div class="field" id="q-vocab"></div>
     <div class="field"><label>Difficulty</label>${seg('difficulty', [
       ['easy', 'Easy', '4 letters · wide open'],
       ['medium', 'Medium', '4 letters · bottlenecks'],
@@ -118,7 +131,7 @@ function renderQuick() {
       <p class="hint-txt" id="q-custom-msg">Leave blank for a random puzzle matched to the difficulty.</p>
     </details>
     <button class="btn big primary start-btn" id="q-start">Plant the Root ▶</button>`;
-  for (const s of $$('.seg', $('#quick-setup'))) {
+  for (const s of $$('.seg[data-name]', $('#quick-setup'))) {
     s.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const v = b.dataset.v;
@@ -126,6 +139,7 @@ function renderQuick() {
       renderQuick();
     });
   }
+  vocabPicker($('#q-vocab'), renderQuick);
   for (const b of $$('[data-step]')) b.addEventListener('click', () => { quick.players = Math.max(2, Math.min(8, quick.players + Number(b.dataset.step))); renderQuick(); });
   $('#q-root').addEventListener('input', e => { quick.root = e.target.value; });
   $('#q-target').addEventListener('input', e => { quick.target = e.target.value; });
@@ -144,7 +158,7 @@ function startQuick() {
     if (root.length === 5 && difficulty !== 'hard') difficulty = 'hard';
     if (root.length === 4 && difficulty === 'hard') difficulty = 'medium';
   } else {
-    ({ root, target } = generatePuzzle(difficulty));
+    ({ root, target } = generatePuzzle(difficulty, Math.random, vocab()));
   }
   const preset = QUICK_PRESETS[difficulty];
   const bots = quick.mode === 'solo' ? [] : Array.from({ length: quick.players - 1 }, () => ({ skill: quick.mode === 'coop' && quick.skill === 'expert' ? 'skilled' : quick.skill }));
@@ -160,7 +174,7 @@ function startQuick() {
 }
 
 function startDaily() {
-  const d = dailyPuzzle();
+  const d = dailyPuzzle(undefined, vocab());
   openIntro({
     kind: 'daily', name: `Daily Tree #${d.number}`, root: d.root, target: d.target, mode: 'solo', difficulty: d.difficulty,
     bots: [], powers: { hint: 2, leap: d.difficulty === 'easy' ? 0 : 1, seed: 1 }, time: 300, daily: d,
@@ -190,18 +204,20 @@ function renderDuel() {
         <i class="av">${o.name[0]}</i><b>${o.name}</b><small class="opp-skill">${BOT_SKILL[o.skill].label}</small>
         <span class="opp-blurb">${o.blurb}</span><span class="opp-rec">${r ? `${r.w}W – ${r.l}L` : 'Not yet played'}</span></button>`;
     }).join('')}</div></div>
-    <div class="field"><label>Words</label>${seg('difficulty', [['easy', 'Easy', '4 letters'], ['medium', 'Medium', '4 · bottlenecks'], ['hard', 'Hard', '5 letters']], duelCfg.difficulty)}</div>
+    <div class="field" id="d-vocab"></div>
+    <div class="field"><label>Puzzle</label>${seg('difficulty', [['easy', 'Easy', '4 letters'], ['medium', 'Medium', '4 · bottlenecks'], ['hard', 'Hard', '5 letters']], duelCfg.difficulty)}</div>
     <div class="field"><label>Round timer</label>${seg('seconds', [[60, '1 min'], [90, '1:30'], [120, '2 min'], [180, '3 min']], duelCfg.seconds)}</div>
     <div class="field"><label>Series</label>${seg('best', [[1, 'Single round'], [3, 'Best of 3'], [5, 'Best of 5']], duelCfg.best)}</div>
     <button class="btn big primary start-btn" id="duel-start">⚔️ Start the Duel</button>`;
   for (const b of $$('.opp')) b.addEventListener('click', () => { duelCfg.skill = b.dataset.skill; saveDuelCfg(); renderDuel(); });
-  for (const sg of $$('.seg', $('#duel-setup'))) {
+  for (const sg of $$('.seg[data-name]', $('#duel-setup'))) {
     sg.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       duelCfg[sg.dataset.name] = sg.dataset.name === 'difficulty' ? b.dataset.v : Number(b.dataset.v);
       saveDuelCfg(); renderDuel();
     });
   }
+  vocabPicker($('#d-vocab'), renderDuel);
   $('#duel-start').addEventListener('click', () => startDuel());
 }
 function saveDuelCfg() { store.set({ duelCfg: { ...duelCfg } }); }
@@ -210,7 +226,7 @@ function startDuel(series) {
   const opp = DUEL_OPPONENTS.find(o => o.skill === duelCfg.skill) || DUEL_OPPONENTS[1];
   if (!series) series = { best: duelCfg.best, need: Math.ceil(duelCfg.best / 2), you: 0, bot: 0, round: 0, history: [], opp: opp.skill };
   series.round++;
-  const { root, target } = generatePuzzle(duelCfg.difficulty);
+  const { root, target } = generatePuzzle(duelCfg.difficulty, Math.random, vocab());
   const leap = duelCfg.difficulty === 'easy' ? 0 : 1;
   openIntro({
     kind: 'duel', name: 'Bot Duel', root, target, mode: 'race', difficulty: duelCfg.difficulty,
@@ -266,6 +282,12 @@ function renderHowTo() {
   <article class="card-sec">
     <h3>✨ Powers</h3>
     <div class="power-list">${POWER_ORDER.map((k, i) => `<div><span class="p-ico">${POWER_ICON[k]}</span><b>${POWER_INFO[k].name}</b> <kbd>${i + 1}</kbd><p>${POWER_INFO[k].desc}</p></div>`).join('')}</div>
+  </article>
+  <article class="card-sec">
+    <h3>🔤 Word level</h3>
+    <p>Not a native English speaker? Pick how big the vocabulary should be — on the home screen, in Quick Play or in Bot Duel. It's separate from puzzle difficulty, so you can play a Hard puzzle with Simple words.</p>
+    <ul class="rules">${Object.values(WORD_LEVELS).map(v => `<li><b>${v.icon} ${v.label}</b> — ${v.desc}.</li>`).join('')}</ul>
+    <p>The word level decides the Root and Crown words, the words bots play, what hints and Seed Drops suggest, and the solution you're shown. You may always type any real word you know.</p>
   </article>
   <article class="card-sec">
     <h3>📶 Difficulty</h3>
@@ -329,7 +351,7 @@ function openIntro(spec) {
         <div><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Gardeners'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
         <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].desc)}">${POWER_ICON[k]} ${POWER_INFO[k].name} ×${v}</span>`).join('') || '<span>None</span>'}${stallLeap ? '<span title="Unlocks after 15s with no new words">⤴ Leap on stall</span>' : ''}</div></div>
       </div>
-      <div class="intro-meta"><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span><span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
+      <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span><span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
       <div class="modal-actions">
         <button class="btn ghost" id="intro-back">Back</button>
         <button class="btn primary big" id="intro-go">Play ▶</button>
@@ -370,7 +392,7 @@ function startRound(spec) {
   }));
   const game = new Game({
     root: spec.root, target: spec.target, mode: spec.mode === 'solo' ? 'coop' : spec.mode, difficulty: spec.difficulty,
-    timeLimitMs: spec.time * 1000, players: [you, ...botPlayers], now: clock.now,
+    timeLimitMs: spec.time * 1000, players: [you, ...botPlayers], now: clock.now, vocab: spec.vocab || vocab(),
   });
   game.displayMode = spec.mode;
   const r = round = {
@@ -382,7 +404,7 @@ function startRound(spec) {
   $('#hud-target').textContent = up(spec.target);
   $('#hud-meta').textContent = spec.kind === 'duel'
     ? `Duel · Round ${spec.series.round} · You ${spec.series.you}–${spec.series.bot} ${spec.bots[0].name} · Par ${game.par}`
-    : `${MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label} · Par ${game.par}`;
+    : `${MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
   $('#screen-game').dataset.mode = spec.mode;
   $('#screen-game').classList.toggle('no-warmth', !game.showWarmth());
@@ -892,10 +914,11 @@ function finishRound() {
   }
   let shareText = '';
   if (spec.kind === 'daily' && won) {
-    const prev = s.daily[spec.daily.key];
-    if (!prev || steps < prev.steps || (steps === prev.steps && timeMs < prev.time)) { s.daily[spec.daily.key] = { steps, time: timeMs, par: g.par }; store.save(); }
+    const dk = dailyKey(spec.daily);
+    const prev = s.daily[dk];
+    if (!prev || steps < prev.steps || (steps === prev.steps && timeMs < prev.time)) { s.daily[dk] = { steps, time: timeMs, par: g.par }; store.save(); }
     const heat = g.winPath.slice(1).map(n => ['⬜', '🟫', '🟧', '🟨', '🟩', '🟩'][Math.round(matches(n.word, g.target) / g.len * 4)]).join('');
-    shareText = `Word Tree #${spec.daily.number} 🌳\n${up(g.root)} → ${up(g.target)}\n${heat}\n${steps} steps (par ${g.par}) · ⏱ ${fmt(timeMs)}`;
+    shareText = `Word Tree #${spec.daily.number}${spec.daily.vocab === 'everyday' ? '' : ` (${WORD_LEVELS[spec.daily.vocab].label})`} 🌳\n${up(g.root)} → ${up(g.target)}\n${heat}\n${steps} steps (par ${g.par}) · ⏱ ${fmt(timeMs)}`;
   }
 
   const title = youWon ? (g.mode === 'race' ? 'You won the race!' : 'Crown reached!')
@@ -926,6 +949,7 @@ function finishRound() {
       </div>
       ${g.winPath?.length ? `<h4>${won ? 'Winning path' : 'Closest branch'}</h4><div class="chain">${chain(g.winPath)}</div>` : ''}
       <h4>Shortest possible path</h4><div class="chain">${parChain}</div>
+      ${g.vocabLevel !== 'advanced' && g.levelPath && g.levelPath.length > g.parPath.length ? `<h4>Using only ${WORD_LEVELS[g.vocabLevel].label.toLowerCase()} words · ${g.levelPath.length - 1} steps</h4><div class="chain">${g.levelPath.map((w, i) => `<span class="chain-w par ${i === 0 ? 'r' : i === g.levelPath.length - 1 ? 'c' : ''}">${up(w)}</span>`).join('<i>›</i>')}</div>` : ''}
       ${won && g.mode !== 'race' && g.players.length > 1 ? `<p class="muted">You placed ${onPath} of the ${steps} words on the winning path.</p>` : ''}
       <h4>Words placed</h4><div class="intro-players">${contrib}</div>
       ${spec.kind === 'campaign' && youWon && !next ? '<p class="gold big-msg">🌳 You conquered the Ancient Grove! Try Hard Quick Play or the Daily Tree next.</p>' : ''}

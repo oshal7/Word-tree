@@ -70,9 +70,23 @@ export class Game extends Emitter {
     this.winPath = null;
 
     // Par: shortest path with every valid word. Also a "smart" example route for the results screen.
-    this.parPath = this.dict.shortestPath(root, target) || null;
-    this.par = this.parPath ? this.parPath.length - 1 : Infinity;
-    this.targetDist = this.dict.distancesFrom(target); // static distance field, used by bots/hints
+    // Word level ('simple' | 'everyday' | 'advanced'): which words bots, hints, seeds and the shown
+    // solution use. Players may always type any valid word.
+    this.vocabLevel = config.vocab || 'everyday';
+    this.vocab = this.dict.vocab(this.vocabLevel);
+    // On Simple, bots / seeds / the shown solution prefer the most basic words when one fits.
+    this.preferred = this.vocabLevel === 'simple' ? this.dict.basic : null;
+
+    // Par: shortest path with every valid word. Shown solution prefers the word level's own words.
+    const fullPath = this.dict.shortestPath(root, target) || null;
+    this.par = fullPath ? fullPath.length - 1 : Infinity;
+    const basicPath = this.preferred && this.dict.shortestPath(root, target, { within: this.preferred });
+    let levelPath = this.dict.shortestPath(root, target, { within: this.vocab });
+    if (basicPath && levelPath && basicPath.length === levelPath.length) levelPath = basicPath;
+    this.parPath = levelPath && levelPath.length === fullPath?.length ? levelPath : fullPath;
+    this.levelPath = levelPath; // may be longer than par when rare words give a shortcut
+    this.targetDist = this.dict.distancesFrom(target); // true distances, used to judge closeness
+    this.levelDist = this.dict.distancesFrom(target, { within: this.vocab }); // distances using word-level words only
 
     const rootNode = this._makeNode(root, null, null);
     rootNode.isRoot = true;
@@ -256,13 +270,15 @@ export class Game extends Emitter {
   /** Best open node by true remaining distance (blocked by words already on the tree). */
   bestOpenNode(playerId = null) {
     let best = null;
-    const dist = this.targetDist;
+    const dist = this.levelDist;
+    const full = this.targetDist;
     for (const n of this.nodes.values()) {
       if (playerId && !this.canBuildOn(playerId, n)) continue;
       if (this.isDeadEnd(n)) continue;
       // Remaining distance: one step to an unused neighbour, then static distance from there.
       let d = Infinity;
-      for (const w of this.openMoves(n.word)) d = Math.min(d, 1 + (dist.get(w) ?? Infinity));
+      // Prefer routes through word-level words; fall back to any valid word (counted as a little longer).
+      for (const w of this.openMoves(n.word)) d = Math.min(d, 1 + (dist.get(w) ?? ((full.get(w) ?? Infinity) + 2)));
       if (d === Infinity) continue;
       if (!best || d < best.d || (d === best.d && this.warmth(n.word) > this.warmth(best.n.word))) best = { n, d };
     }
@@ -285,7 +301,9 @@ export class Game extends Emitter {
     const best = this.bestOpenNode(playerId);
     if (!best) return null;
     // A stepping stone roughly halfway between the most promising node and the crown.
-    const path = this.dict.shortestPath(best.n.word, this.target, { smartOnly: true, blocked: new Set(this.words.keys()) })
+    const blockedNow = new Set(this.words.keys());
+    const path = (this.preferred && this.dict.shortestPath(best.n.word, this.target, { within: this.preferred, blocked: blockedNow }))
+      || this.dict.shortestPath(best.n.word, this.target, { within: this.vocab, blocked: blockedNow })
       || this.dict.shortestPath(best.n.word, this.target, { blocked: new Set(this.words.keys()) });
     if (!path || path.length < 3) return null;
     const mid = path[Math.max(1, Math.floor((path.length - 1) / 2))];

@@ -71,6 +71,17 @@ The Android project is generated from `capacitor.config.json` + `assets/` (icon 
 | `4` | ✂ Prune *(race)* | Removes a rival's unbranched tip word. |
 | `5` | ❄ Freeze *(race)* | Locks one of your words for 10s so nobody can build on it. |
 
+### Word level (vocabulary)
+Not everyone playing is a native English speaker, so vocabulary is a separate setting from puzzle difficulty. It's chosen on the home screen, in Quick Play or in Bot Duel:
+
+| Level | Words used |
+|---|---|
+| 🌱 **Simple** | Only the most common, basic English words (~1,000 per length; puzzle endpoints from the ~500 most basic, avoiding plurals). |
+| 📘 **Everyday** | Common words most readers know (default). |
+| 🎓 **Advanced** | Rich vocabulary, so rarer words appear. |
+
+The word level picks the Root/Crown words, the words bots play, what Hint Pulse and Seed Drop point to, and the solution shown at the end. Players may always type any real word they know. Each level has its own Daily Tree. You can combine levels freely, e.g. a Hard 5-letter puzzle with Simple words.
+
 ### Difficulty
 - **Easy**: 4-letter words with many routes. Warmth on. A free Leap sprouts after 15s with no growth.
 - **Medium**: 4-letter bridge puzzles with narrow bottlenecks. One Leap per round.

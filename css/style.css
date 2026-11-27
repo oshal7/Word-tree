@@ -153,6 +153,11 @@ kbd {
 .custom-row input { flex: 1; min-width: 0; text-transform: uppercase; font-family: var(--display); font-size: 1.2rem; letter-spacing: .2em; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--text); }
 .start-btn { justify-content: center; }
 
+/* ---------- word level picker ---------- */
+.vocab-pick > label, .field > label { display: block; font-weight: 800; margin-bottom: 8px; }
+.vocab-pick > label { text-align: center; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; }
+.vocab-seg button small { font-size: .7rem; }
+
 /* ---------- bot duel ---------- */
 .duel-btn .bi { filter: drop-shadow(0 0 8px rgba(255, 107, 107, .5)); }
 .opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }

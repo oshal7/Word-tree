@@ -121,3 +121,30 @@ test('bots can finish a co-op round on their own', () => {
   while (g.status === 'playing' && t < 600000) { t += 100; g.tick(); bots.forEach(b => b.update(t)); }
   assert.equal(g.status, 'won');
 });
+
+test('word levels: simple puzzles use basic words and are solvable with simple words', () => {
+  for (const diff of ['easy', 'medium', 'hard']) {
+    for (let i = 0; i < 4; i++) {
+      const p = generatePuzzle(diff, mulberry32(i + 11), 'simple');
+      const d = getDict(p.root.length);
+      assert.ok(d.basic.has(p.root) && d.basic.has(p.target), `${p.root}>${p.target} endpoints basic`);
+      assert.ok(d.shortestPath(p.root, p.target, { within: d.vocab('simple') }), `${p.root}>${p.target} simple route`);
+    }
+  }
+  assert.notDeepEqual(dailyPuzzle('2026-11-27', 'simple'), dailyPuzzle('2026-11-27', 'everyday'));
+});
+
+test('word levels: bots in a Simple game play simple words', () => {
+  let t = 0;
+  const g = new Game({
+    root: 'cold', target: 'warm', mode: 'coop', difficulty: 'easy', timeLimitMs: 600000, now: () => t, rng: mulberry32(3), vocab: 'simple',
+    players: [{ id: 'x', name: 'X', isBot: true }, { id: 'y', name: 'Y', isBot: true }],
+  });
+  g.start();
+  const bots = [new Bot(g, 'x', 'expert'), new Bot(g, 'y', 'skilled')];
+  while (g.status === 'playing' && t < 600000) { t += 100; g.tick(); bots.forEach(b => b.update(t)); }
+  assert.equal(g.status, 'won');
+  const d = getDict(4);
+  const words = [...g.nodes.values()].filter(n => n.owner).map(n => n.word);
+  assert.ok(words.every(w => d.vocab('simple').has(w) || w === 'warm'), `non-simple words: ${words.filter(w => !d.core.has(w))}`);
+});

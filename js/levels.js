@@ -153,14 +153,29 @@ export const QUICK_PRESETS = {
   hard:   { len: 5, min: 4, max: 7, time: 270 },
 };
 
-/** Pick a random Root/Crown pair whose shortest common-word route fits the preset. */
-export function generatePuzzle(difficulty, rng = Math.random) {
+export const WORD_LEVELS = {
+  simple:   { label: 'Simple',   icon: '🌱', desc: 'Only the most common, basic English words' },
+  everyday: { label: 'Everyday', icon: '📘', desc: 'Common words most readers know' },
+  advanced: { label: 'Advanced', icon: '🎓', desc: 'Rich vocabulary — rarer words appear' },
+};
+
+/**
+ * Pick a random Root/Crown pair whose shortest route — using only the word level's words —
+ * fits the difficulty preset. Simple puzzles start and end on the most basic words.
+ */
+export function generatePuzzle(difficulty, rng = Math.random, vocab = 'everyday') {
   const p = QUICK_PRESETS[difficulty];
   const d = getDict(p.len);
-  const core = [...d.core];
+  const within = d.vocab(vocab);
+  // Endpoint pool: basic words for Simple, very common words otherwise.
+  let pool = vocab === 'simple' ? [...d.basic] : vocab === 'advanced' ? [...d.smart] : [...d.core];
+  pool = pool.filter(w => d.neighbors(w, { within }).length >= (vocab === 'simple' ? 2 : 1));
+  // Simple puzzles avoid plural / -s endpoints when there are enough other words (clearer for learners).
+  if (vocab === 'simple') { const noS = pool.filter(w => !w.endsWith('s')); if (noS.length > 150) pool = noS; }
+  const core = pool;
   for (let attempt = 0; attempt < 300; attempt++) {
     const a = core[Math.floor(rng() * core.length)];
-    const dist = d.distancesFrom(a, { smartOnly: true });
+    const dist = d.distancesFrom(a, { within });
     const options = core.filter(w => {
       const k = dist.get(w);
       return k >= p.min && k <= p.max;
@@ -168,7 +183,7 @@ export function generatePuzzle(difficulty, rng = Math.random) {
     if (!options.length) continue;
     for (let tries = 0; tries < 6; tries++) {
       const b = options[Math.floor(rng() * options.length)];
-      const { ways } = d.countShortestPaths(a, b, { smartOnly: true });
+      const { ways } = d.countShortestPaths(a, b, { within });
       if (p.minWays && ways < p.minWays) continue;
       if (p.maxWays && ways > p.maxWays) continue;
       // Par uses every valid word; make sure obscure words don't trivialise it.
@@ -177,6 +192,7 @@ export function generatePuzzle(difficulty, rng = Math.random) {
       return { root: a, target: b };
     }
   }
+  if (vocab !== 'everyday') return generatePuzzle(difficulty, rng, 'everyday');
   return difficulty === 'hard' ? { root: 'truck', target: 'train' } : { root: 'cold', target: 'warm' };
 }
 
@@ -186,12 +202,13 @@ export function todayKey(date = new Date()) {
 }
 
 /** Daily Tree: same puzzle for everyone on a given date. */
-export function dailyPuzzle(key = todayKey()) {
-  const rng = mulberry32(hashString('word-tree:' + key));
+export function dailyPuzzle(key = todayKey(), vocab = 'everyday') {
+  // Each word level has its own daily puzzle (same for everyone on that level).
+  const rng = mulberry32(hashString('word-tree:' + key + (vocab === 'everyday' ? '' : ':' + vocab)));
   const difficulty = rng() < 0.75 ? 'medium' : 'hard';
-  const { root, target } = generatePuzzle(difficulty, rng);
+  const { root, target } = generatePuzzle(difficulty, rng, vocab);
   const epoch = Date.UTC(2026, 0, 1);
   const [y, m, d] = key.split('-').map(Number);
   const number = Math.floor((Date.UTC(y, m - 1, d) - epoch) / 86400000) + 1;
-  return { key, number, root, target, difficulty };
+  return { key, number, root, target, difficulty, vocab };
 }

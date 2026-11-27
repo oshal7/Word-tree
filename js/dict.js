@@ -29,9 +29,10 @@ export function getDict(len) {
   const src = WORDS[len];
   if (!src) throw new Error(`No ${len}-letter dictionary`);
   const split = s => (s ? s.split(' ') : []);
-  const core = new Set(split(src.core));
-  const smart = new Set([...core, ...split(src.common)]); // words bots / hints know
-  const valid = new Set([...smart, ...split(src.extra)]); // words players may play
+  const basic = new Set(split(src.basic));                 // "Simple" word level
+  const core = new Set([...basic, ...split(src.core)]);     // very common words
+  const smart = new Set([...core, ...split(src.common)]);   // "Everyday" word level (bots / hints)
+  const valid = new Set([...smart, ...split(src.extra)]);   // every word players may play ("Advanced")
 
   // Wildcard buckets: "h_rm" -> [harm, hare? no: harm, farm...]
   const buckets = new Map();
@@ -44,12 +45,19 @@ export function getDict(len) {
     }
   }
 
-  function neighbors(w, { smartOnly = false } = {}) {
+  /** Word set for a vocabulary level: 'simple' | 'everyday' | 'advanced'. */
+  function vocab(level) {
+    return level === 'simple' ? core : level === 'advanced' ? valid : smart;
+  }
+
+  /** One-letter neighbours. `within` limits them to a word set; `smartOnly` = within the everyday set. */
+  function neighbors(w, { smartOnly = false, within = null } = {}) {
+    const set = within || (smartOnly ? smart : null);
     const out = [];
     for (let i = 0; i < len; i++) {
       const b = buckets.get(w.slice(0, i) + '_' + w.slice(i + 1));
       if (!b) continue;
-      for (const n of b) if (n !== w && (!smartOnly || smart.has(n))) out.push(n);
+      for (const n of b) if (n !== w && (!set || set.has(n))) out.push(n);
     }
     return out;
   }
@@ -62,13 +70,13 @@ export function getDict(len) {
   }
 
   /** BFS distances from `from` to every reachable word. `blocked` words are impassable. */
-  function distancesFrom(from, { smartOnly = false, blocked = null } = {}) {
+  function distancesFrom(from, { smartOnly = false, within = null, blocked = null } = {}) {
     const dist = new Map([[from, 0]]);
     const q = [from];
     for (let h = 0; h < q.length; h++) {
       const w = q[h];
       const d = dist.get(w);
-      for (const n of neighbors(w, { smartOnly })) {
+      for (const n of neighbors(w, { smartOnly, within })) {
         if (dist.has(n) || (blocked && blocked.has(n))) continue;
         dist.set(n, d + 1);
         q.push(n);
@@ -78,13 +86,14 @@ export function getDict(len) {
   }
 
   /** One shortest path a -> b (inclusive) or null. */
-  function shortestPath(a, b, { smartOnly = false, blocked = null } = {}) {
+  function shortestPath(a, b, { smartOnly = false, within = null, blocked = null } = {}) {
     if (a === b) return [a];
     const prev = new Map([[a, null]]);
     const q = [a];
     for (let h = 0; h < q.length; h++) {
       const w = q[h];
-      for (const n of neighbors(w, { smartOnly })) {
+      for (const n of neighbors(w, { smartOnly: smartOnly && !within })) {
+        if (within && n !== b && !within.has(n)) continue; // the target itself may be outside the word set
         if (prev.has(n) || (blocked && blocked.has(n) && n !== b)) continue;
         prev.set(n, w);
         if (n === b) {
@@ -100,7 +109,7 @@ export function getDict(len) {
   }
 
   /** Count of distinct shortest paths a -> b (capped) – a measure of how "wide" a puzzle is. */
-  function countShortestPaths(a, b, { smartOnly = true, cap = 1e6 } = {}) {
+  function countShortestPaths(a, b, { smartOnly = true, within = null, cap = 1e6 } = {}) {
     const dist = new Map([[a, 0]]);
     const ways = new Map([[a, 1]]);
     const q = [a];
@@ -108,7 +117,7 @@ export function getDict(len) {
       const w = q[h];
       const d = dist.get(w);
       if (w === b) break;
-      for (const n of neighbors(w, { smartOnly })) {
+      for (const n of neighbors(w, { smartOnly, within })) {
         if (!dist.has(n)) { dist.set(n, d + 1); ways.set(n, 0); q.push(n); }
         if (dist.get(n) === d + 1) ways.set(n, Math.min(cap, ways.get(n) + ways.get(w)));
       }
@@ -117,7 +126,7 @@ export function getDict(len) {
   }
 
   const d = {
-    len, core, smart, valid, neighbors, leapNeighbors, distancesFrom, shortestPath, countShortestPaths,
+    len, basic, core, smart, valid, vocab, neighbors, leapNeighbors, distancesFrom, shortestPath, countShortestPaths,
     isWord: w => valid.has(w),
     isSmart: w => smart.has(w),
   };
