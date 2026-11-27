@@ -1,0 +1,79 @@
+name: Play release
+
+# Builds a signed AAB and uploads it to a Google Play track as a DRAFT release
+# (you review and roll it out in Play Console).
+# Needs secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD and PLAY_SERVICE_ACCOUNT_JSON. See marketing/play-console/release-checklist.md.
+# Note: Play requires the app's very first AAB to be uploaded by hand in Play Console.
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install & test
+        run: |
+          npm ci
+          npm test
+
+      - name: Generate the Android project
+        run: |
+          npm run build:web
+          npx cap add android
+          npx capacitor-assets generate --android
+
+      - name: Set version
+        run: |
+          NAME=$(node -p "require('./package.json').version")
+          CODE=$(( $(date +%s) / 60 ))   # minutes since epoch: always increasing
+          sed -i "s/versionCode 1$/versionCode ${CODE}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"${NAME}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+          npx cap sync android
+
+      - name: Build signed AAB
+        working-directory: android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KS_B64" || { echo "::error::Add the ANDROID_KEYSTORE_* secrets first"; exit 1; }
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+
+      - name: Upload to Google Play (draft)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.oshal7.wordtree
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: ${{ inputs.track }}
+          status: draft

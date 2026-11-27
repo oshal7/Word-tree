@@ -65,7 +65,8 @@ jobs:
         run: |
           BASE=$(node -p "require('./package.json').version")
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}"; else NAME="$BASE-build.${GITHUB_RUN_NUMBER}"; fi
-          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
+          CODE=$(( $(date +%s) / 60 ))   # minutes since epoch: always increasing, shared with play-release.yml
+          sed -i "s/versionCode 1$/versionCode ${CODE}/" android/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"${NAME}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"

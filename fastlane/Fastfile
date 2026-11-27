@@ -1,0 +1,13 @@
+default_platform(:android)
+
+platform :android do
+  desc "Upload store listing texts + images from fastlane/metadata/android"
+  lane :listing do
+    upload_to_play_store(skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true)
+  end
+
+  desc "Upload a signed AAB to a track as a draft: fastlane deploy aab:path/to/app.aab track:internal"
+  lane :deploy do |options|
+    upload_to_play_store(aab: options[:aab], track: options[:track] || "internal", release_status: "draft")
+  end
+end

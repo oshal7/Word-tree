@@ -1,0 +1,37 @@
+name: Play listing sync
+
+# Uploads the store listing (texts + icon, feature graphic and screenshots) from
+# fastlane/metadata/android to Google Play with fastlane supply. Needs PLAY_SERVICE_ACCOUNT_JSON.
+
+on:
+  workflow_dispatch:
+    inputs:
+      images:
+        description: Also upload images (icon, feature graphic, screenshots)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: gem install fastlane --no-document
+      - name: Upload listing
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          test -n "$PLAY_JSON" || { echo "::error::Add the PLAY_SERVICE_ACCOUNT_JSON secret first"; exit 1; }
+          IMAGES=$([ "${{ inputs.images }}" = "true" ] && echo false || echo true)
+          fastlane supply \
+            --package_name io.github.oshal7.wordtree \
+            --json_key_data "$PLAY_JSON" \
+            --metadata_path fastlane/metadata/android \
+            --skip_upload_apk true --skip_upload_aab true --skip_upload_changelogs true \
+            --skip_upload_images "$IMAGES" --skip_upload_screenshots "$IMAGES"

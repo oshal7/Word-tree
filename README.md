@@ -40,6 +40,15 @@ Then add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PAS
 Build locally (needs Android Studio / SDK + JDK 21): `npm ci && npm run android:add && npx cap open android`.
 The Android project is generated from `capacitor.config.json` + `assets/` (icon & splash, regenerate with `npm run build:icons`), so `android/` isn't committed.
 
+## Play Store & marketing kit
+Everything needed to publish and advertise is in the repo, generated from real gameplay:
+- `fastlane/metadata/android/en-US/`: store texts, 512 icon, feature graphic, 8 phone screenshots, 7" and 10" tablet screenshots
+- `marketing/video/`: 9 ad videos with an original soundtrack (vertical, square and landscape at 30/15/6s)
+- `marketing/`: strategy and ASO, ad copy, social posts, brand guide, Play Console answers, release checklist
+- `privacy.html`: privacy policy · `.github/workflows/play-release.yml` and `play-listing.yml` upload to Google Play
+
+See **[marketing/README.md](marketing/README.md)**.
+
 ## Rules
 
 - Type a word that changes **exactly one letter, in the same position**, of **any** word on the tree (`HARM → HARD`, `HARM → FARM`).
@@ -61,6 +70,14 @@ The Android project is generated from `capacitor.config.json` + `assets/` (icon 
 - **Live cursors**: each player's cursor sits on the word they're working from, so every action is visible before it happens.
 - **Activity feed**: every word, steal, prune, freeze and hint is logged. Click an entry to fly the camera to that word.
 - **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
+
+### Scoring
+Every word scores (+ warmth gained, **BRIDGE** bonus when the tree gets closer to the Crown, steals, Crown bonus). Words within 4s of each other build a **combo** (×2…×5). **Fruit** ripens on random words: first to build from it gets points, a hint or time. Results show your best combo, bridges, personal best and a **near-miss** reveal.
+
+### More modes
+- **🌲 Forest Run**: endless; every Crown adds time to your bank, and trees get harder; skip for −15s.
+- **🌀 Weekly Twist**: Fog (words fade), Blitz (60s, double points) or Locked Letter. Same puzzle for everyone that week.
+- **Bot personalities**: Juno steals branches, Odile prunes, Ravi is fast, Pip is sleepy. They taunt you in the ticker.
 
 ### Powers
 | Key | Power | Effect |

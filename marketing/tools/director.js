@@ -91,6 +91,9 @@
     r.game.fruitOn = false;      // fruit appears only when a scene asks for it
     $('#coach').hidden = true;
     log('stage', { root, target });
+    r.game.on('score', (e) => log('score', { you: e.player.id === 'you', combo: e.combo, bridge: e.bridge }));
+    r.game.on('win', () => log('win'));
+    r.game.on('tension', (e) => { if (e.dist === 1) log('tension'); });
     return r;
   }
   /** Place a word as a player (parent = word on the tree, or auto). */
@@ -120,9 +123,9 @@
   function select(word) { const n = g().nodeByWord(word); if (n) wt.round.board.onNodeClick(n); }
 
   window.__director = { events, log, caption, ripple, endCard, stage, add, cursor, swap, select, sleep, P,
-    reset() { events.length = 0; t0.v = performance.now(); },
-    noDock(on = true) { document.body.classList.toggle('no-dock', on); setTimeout(() => { wt.round?.board.relayout(); wt.round?.board.fit(true); }, 60); },
-    boardOnly(on = true) { document.body.classList.toggle('board-only', on); wt.round?.board.relayout(); wt.round?.board.fit(true); },
+    reset() { events.length = 0; t0.v = performance.now(); this.wall0 = Date.now() / 1000; return this.wall0; },
+    noDock(on = true, immediate = true) { document.body.classList.toggle('no-dock', on); setTimeout(() => { wt.round?.board.relayout(); wt.round?.board.fit(immediate); }, 60); },
+    boardOnly(on = true, immediate = true) { document.body.classList.toggle('board-only', on); setTimeout(() => { wt.round?.board.relayout(); wt.round?.board.fit(immediate); }, 30); },
     adMode(vars = {}) { document.body.classList.add('ad'); for (const k in vars) document.documentElement.style.setProperty(k, vars[k]); },
   };
 })();

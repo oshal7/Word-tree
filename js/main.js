@@ -395,6 +395,21 @@ function renderHowTo() {
     </div>
   </article>
   <article class="card-sec">
+    <h3>🏆 Scoring</h3>
+    <ul class="rules">
+      <li><b>Every word scores</b> — more if it gets warmer (closer letters to the Crown).</li>
+      <li><b>Combos:</b> place another word within 4 seconds to multiply points (×2 … ×5). Watch the meter drain!</li>
+      <li><b>🌉 BRIDGE:</b> bonus when your word brings the tree a step closer to the Crown.</li>
+      <li><b>🍎 Fruit</b> ripens on random words — build from that word first to collect points, a hint or extra time.</li>
+      <li>Reaching the Crown gives a big bonus. Even when you lose, you keep a score to beat next time.</li>
+    </ul>
+  </article>
+  <article class="card-sec">
+    <h3>🌲 Forest Run & 🌀 Weekly Twist</h3>
+    <p><b>Forest Run</b> is endless: solve tree after tree before your time bank empties. Every Crown adds time (more if you beat par). Stuck? Skip for −15s.</p>
+    <p><b>Weekly Twist</b> changes one rule each week — <b>Fog</b> (old words fade), <b>Blitz</b> (60s, double points) or <b>Locked Letter</b> (one letter can never change).</p>
+  </article>
+  <article class="card-sec">
     <h3>✨ Powers</h3>
     <div class="power-list">${POWER_ORDER.map((k, i) => `<div><span class="p-ico">${POWER_ICON[k]}</span><b>${POWER_INFO[k].name}</b> <kbd>${i + 1}</kbd><p>${POWER_INFO[k].desc}</p></div>`).join('')}</div>
   </article>
