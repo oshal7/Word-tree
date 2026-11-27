@@ -298,12 +298,13 @@ function renderHowTo() {
     </ul>
   </article>
   <article class="card-sec">
-    <h3>⌨️ Controls</h3>
+    <h3>🎮 Controls</h3>
     <ul class="rules">
-      <li>Just start typing — the word is attached to the selected word, or automatically to the best matching word on the tree.</li>
-      <li><kbd>Enter</kbd> grow · <kbd>Tab</kbd> cycle which word you build from · <kbd>Esc</kbd> clear</li>
-      <li><kbd>1</kbd>–<kbd>5</kbd> powers · <kbd>0</kbd> fit the whole tree · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
-      <li>Click / tap any word to build from it.</li>
+      <li><b>On a phone:</b> the word you're building from is shown in big tiles. <b>Tap a letter, then tap a new letter</b> on the game keyboard — if it's a real word it grows instantly. You can also type a whole new word.</li>
+      <li>Tap any word on the tree to build from it instead. After you grow a word, you keep building from it.</li>
+      <li><b>On a computer:</b> just type a word (no need to click anything), or click a letter / use <kbd>←</kbd><kbd>→</kbd> and press a key to swap it. <kbd>Tab</kbd> picks another word, <kbd>Esc</kbd> clears, <kbd>1</kbd>–<kbd>5</kbd> use powers.</li>
+      <li>The camera follows the tree by itself. You can pinch or drag to look around — it goes back to following after a few seconds.</li>
+      <li>The bar at the top is your time. The line under the title tells you what other players just did.</li>
     </ul>
   </article>
   <button class="btn big primary" data-go="campaign">Start the Campaign ▶</button>`;
@@ -381,6 +382,11 @@ function makeClock() {
   };
 }
 
+// Touch devices get the built-in letter keyboard; the system keyboard never opens during play,
+// so the tree keeps the whole screen and the camera never jumps.
+const TOUCH = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+document.body.classList.toggle('touch', TOUCH);
+
 function startRound(spec) {
   if (round) endRoundCleanup();
   show('game');
@@ -396,66 +402,58 @@ function startRound(spec) {
   });
   game.displayMode = spec.mode;
   const r = round = {
-    spec, game, clock, selected: null, cycleIdx: 0, targeting: null, raf: 0, last: performance.now(),
-    focus: new Map(), feedCount: 0, lastSec: null, ended: false,
+    spec, game, clock, selected: null, typed: '', swapPos: null, cycleIdx: 0, targeting: null,
+    raf: 0, last: performance.now(), lastSec: null, ended: false, warned: new Set(),
   };
 
   $('#hud-root').textContent = up(spec.root);
   $('#hud-target').textContent = up(spec.target);
   $('#hud-meta').textContent = spec.kind === 'duel'
-    ? `Duel · Round ${spec.series.round} · You ${spec.series.you}–${spec.series.bot} ${spec.bots[0].name} · Par ${game.par}`
-    : `${MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
+    ? `Round ${spec.series.round} · ${spec.series.you}–${spec.series.bot} vs ${spec.bots[0].name} · Par ${game.par}`
+    : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
+  $('#ticker').innerHTML = '';
   $('#screen-game').dataset.mode = spec.mode;
   $('#screen-game').classList.toggle('no-warmth', !game.showWarmth());
-  $('#side').classList.toggle('collapsed', window.innerWidth < 760);
+  $('#side').classList.toggle('collapsed', window.innerWidth < 900);
 
   r.board = new Board($('#board'), game, {
     localId: 'you',
     colorOf: id => game.player(id)?.color || '#ccc',
     nameOf: id => game.player(id)?.name || '?',
     onNodeClick: onNodeClick,
-    onBackgroundClick: () => { if (r.targeting) setTargeting(null); else select(null); },
+    onBackgroundClick: () => { if (r.targeting) setTargeting(null); },
     getInsets: boardInsets,
     reducedMotion: store.get().reducedMotion,
   });
-  r.board.onAutoFitChange = (on) => $('#zoom-fit').classList.toggle('on', on);
   r.bots = botPlayers.map(p => new Bot(game, p.id, p.skill, {
-    onFocus: (pid, nodeId, kind) => { r.board.setCursor(pid, nodeId, kind); r.focus.set(pid, nodeId); },
+    onFocus: (pid, nodeId, kind) => r.board.setCursor(pid, nodeId, kind),
   }));
 
   bindGameEvents(r);
   buildTiles();
+  buildKeyboard();
   renderPowers();
   renderPlayers();
-  updateInput();
+  // No countdown overlay: the round starts right away from the Root, which is pre-selected.
+  game.start();
+  sfx.go();
+  select([...game.nodes.values()].find(n => n.isRoot).id);
   feed(`<b>${up(spec.root)}</b> planted. Reach <b class="gold">${up(spec.target)}</b>!`, '#c9a27e', '🌱');
-
-  // Countdown, then go.
-  const cd = $('#countdown');
-  cd.hidden = false;
-  let n = 3;
-  const step = () => {
-    if (round !== r) return;
-    if (n > 0) { cd.innerHTML = `<span>${n}</span>`; sfx.count(); n--; r.cdT = setTimeout(step, 650); }
-    else {
-      cd.innerHTML = '<span class="go">Grow!</span>'; sfx.go();
-      game.start();
-      r.cdT = setTimeout(() => { cd.hidden = true; }, 500);
-      $('#word-input').focus();
-      showCoach(spec.tutorial);
-    }
-  };
-  step();
+  ticker(`🌱 Grow from <b>${up(spec.root)}</b> to <b class="gold">${up(spec.target)}</b>`, '#c9a27e');
+  showCoach(spec.tutorial);
   r.raf = requestAnimationFrame(loop);
 }
 
 function boardInsets() {
-  const game = $('#screen-game');
-  const top = $('.hud-top', game).getBoundingClientRect().height + 8;
-  const bottom = $('#dock').getBoundingClientRect().height + 8;
+  const scr = $('#screen-game');
+  const hudBottom = $('.hud-top', scr).getBoundingClientRect().bottom - scr.getBoundingClientRect().top;
+  // The ticker sits just under the header; keep one ticker line clear of the tree.
+  $('#ticker').style.top = `${hudBottom + 2}px`;
+  const top = hudBottom + ($('#side').classList.contains('collapsed') ? 34 : 6);
+  const bottom = scr.getBoundingClientRect().bottom - $('#dock').getBoundingClientRect().top + 4;
   const side = $('#side');
-  const right = side.classList.contains('collapsed') || window.innerWidth < 760 ? 8 : side.getBoundingClientRect().width + 16;
+  const right = side.classList.contains('collapsed') ? 8 : side.getBoundingClientRect().width + 16;
   return { top, bottom, left: 8, right };
 }
 
@@ -471,20 +469,20 @@ function loop(t) {
     for (const b of r.bots) b.update(now);
   }
   r.board.frame(dt);
-  // Timer
+  // Time is a thin progress bar, not a clock to read.
   const rem = g.status === 'ready' ? g.timeLimitMs : g.remaining;
+  const frac = rem / g.timeLimitMs;
+  const bar = $('#timebar');
+  bar.style.setProperty('--left', frac.toFixed(4));
   const sec = Math.ceil(rem / 1000);
   if (sec !== r.lastSec) {
     r.lastSec = sec;
-    $('#timer-text').textContent = fmt(rem);
-    const ring = $('#timer-ring');
-    const C = 2 * Math.PI * 15.5;
-    ring.style.strokeDasharray = C;
-    ring.style.strokeDashoffset = C * (1 - rem / g.timeLimitMs);
-    $('#hud-timer').classList.toggle('low', sec <= 20 && g.status === 'playing');
-    if (sec <= 10 && sec > 0 && g.status === 'playing') sfx.tick();
-    // Periodic state refresh (locks expiring etc.)
-    r.board.refreshStates();
+    const playing = g.status === 'playing';
+    bar.classList.toggle('low', playing && frac < 0.3);
+    bar.classList.toggle('critical', playing && sec <= 10);
+    $('#timebar-sec').textContent = playing && sec <= 10 ? sec : '';
+    if (sec <= 5 && sec > 0 && playing) sfx.tick();
+    r.board.refreshStates(); // locks expiring etc.
     renderPowers();
   }
   r.raf = requestAnimationFrame(loop);
@@ -494,9 +492,7 @@ function endRoundCleanup() {
   const r = round;
   if (!r) return;
   cancelAnimationFrame(r.raf);
-  clearTimeout(r.cdT);
   r.board.destroy();
-  $('#countdown').hidden = true;
   $('#coach').hidden = true;
   round = null;
 }
@@ -504,6 +500,7 @@ function endRoundCleanup() {
 // ---------- events from the engine ----------
 function bindGameEvents(r) {
   const g = r.game;
+  const name = (p) => `<b style="color:${p.color}">${esc(p.name)}</b>`;
   g.on('add', ({ node, player }) => {
     r.board.nodeAdded(node);
     if (node.wasSeed) r.board.seedConsumed(node.word);
@@ -512,55 +509,60 @@ function bindGameEvents(r) {
     if (isYou) sfx.place(g.warmth(node.word) / g.len); else sfx.other();
     const warm = g.showWarmth() ? ` <span class="pips-txt">${'●'.repeat(g.warmth(node.word))}${'○'.repeat(g.len - g.warmth(node.word))}</span>` : '';
     const steal = g.mode === 'race' && parent.owner && parent.owner !== player.id ? ` <em>built on ${esc(g.player(parent.owner).name)}'s branch!</em>` : '';
-    feed(`<b style="color:${player.color}">${esc(player.name)}</b> ${up(parent.word)} → <b class="w" data-node="${node.id}">${up(node.word)}</b>${node.leap ? ' <em>⤴ leap</em>' : ''}${warm}${steal}`, player.color, null, node.id);
-    if (isYou && r.selected === parent.id) {
-      // Keep momentum: continue building from the word you just placed.
-      select(node.id, { quiet: true });
+    feed(`${name(player)} ${up(parent.word)} → <b class="w">${up(node.word)}</b>${node.leap ? ' <em>⤴ leap</em>' : ''}${warm}${steal}`, player.color, null, node.id);
+    if (!isYou) ticker(`${name(player)} ${up(parent.word)} → <b>${up(node.word)}</b>${steal ? ' <em>(stole a branch)</em>' : ''}`, player.color);
+    // Urgency: call out a word that is one step from the Crown (once per word).
+    if (g.status === 'playing' && g.targetDist.get(node.word) === 1 && !r.warned.has(node.id)) {
+      r.warned.add(node.id);
+      const msg = isYou ? `🔥 <b>${up(node.word)}</b> is one letter from the Crown!`
+        : g.mode === 'race' ? `⚠ ${name(player)} is one letter from the Crown!` : `🔥 <b>${up(node.word)}</b> is one letter away — find it!`;
+      ticker(msg, '#ffd76a', 'hot');
     }
+    // Momentum: keep building from the word you just placed.
+    if (isYou) select(node.id);
     renderPlayers(); renderPowers(); updateInput();
   });
-  g.on('reject', ({ playerId, reason }) => {
+  g.on('reject', ({ playerId }) => {
     if (playerId !== 'you') return;
     sfx.reject();
-    void reason; // shown live in the dock status line
-    $('#word-input').select();
-    $('#word-entry').classList.remove('shake'); void $('#word-entry').offsetWidth; $('#word-entry').classList.add('shake');
+    shake();
   });
   g.on('remove', ({ node, by, victim }) => {
     r.board.nodeRemoved(node);
     sfx.prune();
-    if (r.selected === node.id) select(null);
-    feed(`<b style="color:${by.color}">${esc(by.name)}</b> ✂ pruned ${victim ? `${esc(victim.name)}'s ` : ''}<s>${up(node.word)}</s>`, by.color, '✂');
-    if (victim?.id === 'you') toast(`${by.name} pruned your ${up(node.word)}!`, 'warn');
+    if (r.selected === node.id) select(node.parentId);
+    feed(`${name(by)} ✂ pruned ${victim ? `${esc(victim.name)}'s ` : ''}<s>${up(node.word)}</s>`, by.color, '✂');
+    ticker(`✂ ${name(by)} pruned ${victim?.id === 'you' ? 'your' : victim ? esc(victim.name) + "'s" : ''} <s>${up(node.word)}</s>`, by.color, victim?.id === 'you' ? 'hot' : '');
     renderPlayers(); updateInput();
   });
   g.on('lock', ({ node, by }) => {
     r.board.lockFx(node); r.board.refreshStates();
-    feed(`<b style="color:${by.color}">${esc(by.name)}</b> ❄ froze <b class="w" data-node="${node.id}">${up(node.word)}</b> for 10s`, by.color, '❄', node.id);
+    feed(`${name(by)} ❄ froze <b class="w">${up(node.word)}</b> for 10s`, by.color, '❄', node.id);
+    if (by.id !== 'you') ticker(`❄ ${name(by)} froze <b>${up(node.word)}</b>`, by.color);
     updateInput();
   });
   g.on('unlock', () => { r.board.refreshStates(); updateInput(); });
   g.on('hint', ({ node, steps }) => {
     sfx.hint();
     r.board.hint(node.id);
-    select(node.id, { quiet: true });
-    toast(`💡 ${up(node.word)} looks most promising — about ${steps} step${steps === 1 ? '' : 's'} from the Crown.`, 'info');
-    feed(`Hint pulse on <b class="w" data-node="${node.id}">${up(node.word)}</b>`, '#ffd76a', '💡', node.id);
+    select(node.id);
+    feed(`Hint pulse on <b class="w">${up(node.word)}</b>`, '#ffd76a', '💡', node.id);
+    ticker(`💡 Try <b>${up(node.word)}</b> — about ${steps} step${steps === 1 ? '' : 's'} from the Crown`, '#ffd76a');
   });
   g.on('seed', ({ seed }) => {
     sfx.power();
     r.board.seedAdded(seed);
-    toast(`🌱 Stepping stone revealed: ${up(seed.word)}. Build toward it!`, 'info');
     feed(`Seed dropped: <b>${up(seed.word)}</b> (${seed.stepsToCrown} from the Crown)`, '#9be15d', '🌱');
+    ticker(`🌱 Stepping stone: <b>${up(seed.word)}</b> — build toward it`, '#9be15d');
   });
   g.on('power', (p) => {
-    if (p.type === 'leap-unlocked') { sfx.power(); toast('⤴ ' + p.text, 'info'); feed('Free 2-Letter Leap unlocked', '#ffd76a', '⤴'); }
-    if (p.type === 'leap' && p.playerId !== 'you') feed(`<b style="color:${g.player(p.playerId).color}">${esc(g.player(p.playerId).name)}</b> used a 2-Letter Leap`, g.player(p.playerId).color, '⤴');
+    if (p.type === 'leap-unlocked') { sfx.power(); feed('Free 2-Letter Leap unlocked', '#ffd76a', '⤴'); ticker('⤴ Stuck? A free <b>2-Letter Leap</b> is ready', '#ffd76a'); }
+    if (p.type === 'leap' && p.playerId !== 'you') feed(`${name(g.player(p.playerId))} used a 2-Letter Leap`, g.player(p.playerId).color, '⤴');
     renderPowers(); updateInput();
   });
   g.on('win', ({ player, path }) => {
     r.board.showWin(path);
-    feed(`<b style="color:${player.color}">${esc(player.name)}</b> reached the Crown in ${path.length - 1} steps!`, '#ffd76a', '♛');
+    feed(`${name(player)} reached the Crown in ${path.length - 1} steps!`, '#ffd76a', '♛');
     finishRound();
   });
   g.on('timeout', ({ winner }) => {
@@ -571,29 +573,35 @@ function bindGameEvents(r) {
   });
 }
 
+/** Full activity log (side panel). */
 function feed(html, color, icon, nodeId) {
   const li = document.createElement('li');
   li.style.setProperty('--c', color);
   const t = round ? fmt(round.game.elapsed).replace(/^0:/, ':') : '';
   li.innerHTML = `<span class="f-ico">${icon || '●'}</span><span class="f-txt">${html}</span><time>${round?.game.status === 'playing' ? t : ''}</time>`;
-  if (nodeId) { li.classList.add('clickable'); li.addEventListener('click', () => { round?.board.focusNode(nodeId); select(nodeId, { quiet: true }); }); }
+  if (nodeId) { li.classList.add('clickable'); li.addEventListener('click', () => { round?.board.focusNode(nodeId); select(nodeId); }); }
   const f = $('#feed');
   f.prepend(li);
   while (f.children.length > 60) f.lastChild.remove();
 }
 
-function toast(msg, kind = 'info') {
-  const wrap = $('#toasts');
-  const t = document.createElement('div');
-  t.className = `toast ${kind}`;
-  t.textContent = msg;
-  wrap.appendChild(t);
-  while (wrap.children.length > 3) wrap.firstChild.remove();
-  setTimeout(() => t.classList.add('out'), 2600);
-  setTimeout(() => t.remove(), 3100);
+/** One quiet line under the header for what others just did — never covers the tree or the input. */
+function ticker(html, color, kind = '') {
+  const el = $('#ticker');
+  const line = document.createElement('div');
+  line.className = `tk ${kind}`;
+  line.style.setProperty('--c', color);
+  line.innerHTML = html;
+  el.prepend(line);
+  while (el.children.length > 2) el.lastChild.remove();
+  setTimeout(() => line.classList.add('old'), 3500);
+  setTimeout(() => line.remove(), 6000);
 }
 
-// ---------- side panel ----------
+// Kept for non-round messages (e.g. clipboard); in rounds everything goes through the ticker/status.
+function toast(msg) { if (round) ticker(esc(msg), '#7cc8ff'); }
+
+// ---------- players ----------
 function renderPlayers() {
   const r = round; if (!r) return;
   const g = r.game;
@@ -605,46 +613,113 @@ function renderPlayers() {
       <span class="pn">${esc(p.name)}${p.isBot ? `<small>${BOT_SKILL[p.skill]?.label || 'bot'}</small>` : '<small>you</small>'}</span>
       <span class="ps"><b>${p.placed}</b> words${g.showWarmth() ? `<span class="pips-txt" title="Best warmth">${'●'.repeat(p.bestWarmth)}${'○'.repeat(g.len - p.bestWarmth)}</span>` : ''}</span>
     </li>`).join('');
+  // Compact avatar strip in the header (phones): who's playing and how many words each.
+  $('.puzzle-title').classList.toggle('multi', g.players.length > 1);
+  $('#hud-players').innerHTML = g.players.length > 1 ? ranked.map(p =>
+    `<span class="hp" style="--c:${p.color}" title="${esc(p.name)}"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i><b>${p.placed}</b></span>`).join('') : '';
 }
-$('#side-toggle').addEventListener('click', () => { $('#side').classList.toggle('collapsed'); if (round?.board.autoFit) setTimeout(() => round?.board.fit(), 260); });
+$('#side-toggle').addEventListener('click', () => {
+  $('#side').classList.toggle('collapsed');
+  if (round?.board.autoFit) setTimeout(() => round?.board.fit(), 260);
+});
 
 // ---------- selection & input ----------
+// You always build from a selected word (the Root at first, then the word you last placed).
+// Two ways to play a word:
+//   • Swap: tap a letter tile, then a new letter → grows instantly if it's a real word (2 taps).
+//   • Type: type a whole word → it grows as soon as it's valid (attached to the best matching word).
 function onNodeClick(node) {
   const r = round; if (!r) return;
   if (r.targeting) { applyTargetPower(node); return; }
   if (node.isTarget) return;
-  select(r.selected === node.id ? null : node.id);
-  $('#word-input').focus({ preventScroll: true });
+  r.typed = ''; r.swapPos = null;
+  select(node.id);
 }
 
-function select(id, { quiet = false } = {}) {
+function select(id) {
   const r = round; if (!r) return;
+  if (id != null && !r.game.node(id)) id = [...r.game.nodes.values()].find(n => n.isRoot).id;
   r.selected = id;
   r.board.setSelected(id);
-  if (!quiet && id) {
-    const n = r.game.node(id);
-    const open = r.game.openMoves(n.word).length;
-    if (!open) toast(`${up(n.word)} is a dead end — every neighbour is used.`, 'warn');
-  }
   updateInput();
 }
 
 function buildTiles() {
   const len = round.game.len;
-  const input = $('#word-input');
-  input.maxLength = len;
-  input.value = '';
-  $('#tiles').innerHTML = Array.from({ length: len }, () => '<i></i>').join('');
+  $('#tiles').innerHTML = Array.from({ length: len }, (_, i) => `<button class="tile" data-i="${i}" aria-label="Letter ${i + 1}"></button>`).join('');
+  round.typed = ''; round.swapPos = null;
+}
+$('#tiles').addEventListener('click', (e) => {
+  const t = e.target.closest('.tile'); if (!t || !round) return;
+  const i = Number(t.dataset.i);
+  round.typed = '';
+  round.swapPos = round.swapPos === i ? null : i;
+  updateInput();
+});
+
+const KB_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+function buildKeyboard() {
+  $('#kbd').innerHTML = KB_ROWS.map((row, ri) => `<div class="kb-row">${[...row].map(c => `<button class="key" data-key="${c}">${up(c)}</button>`).join('')}${ri === 2 ? '<button class="key wide" data-key="back" aria-label="Delete">⌫</button>' : ''}</div>`).join('');
+}
+// pointerdown (not click) so fast tapping feels instant on phones.
+$('#kbd').addEventListener('pointerdown', (e) => {
+  const k = e.target.closest('.key'); if (!k || !round) return;
+  e.preventDefault();
+  if (k.dataset.key === 'back') backspace(); else letter(k.dataset.key);
+});
+$('#btn-clear').addEventListener('click', () => { if (round) { round.typed = ''; round.swapPos = null; updateInput(); } });
+
+function letter(c) {
+  const r = round; const g = r.game;
+  if (g.status !== 'playing' || r.targeting) return;
+  if (r.swapPos != null && !r.typed) { swapLetter(c); return; }
+  if (r.typed.length >= g.len) return;
+  r.typed += c;
+  r.cycleIdx = 0;
+  updateInput();
+  if (r.typed.length === g.len) {
+    const { parent, sel, leap } = currentParentPreview();
+    const res = g.check('you', parent?.id || sel?.id || null, r.typed, { leap });
+    if (res.ok) submit(); else shake();
+  }
+}
+
+function swapLetter(c) {
+  const r = round; const g = r.game;
+  const base = r.selected && g.node(r.selected);
+  if (!base) return;
+  const word = base.word.slice(0, r.swapPos) + c + base.word.slice(r.swapPos + 1);
+  if (word === base.word) { status(`That's already ${up(c)} — pick a different letter.`, 'bad'); shake(); return; }
+  const res = g.addWord('you', base.id, word);
+  if (res.ok) { r.swapPos = null; r.typed = ''; updateInput(); }
+  else { r.board.reject(base.id); status('✗ ' + res.reason, 'bad'); }
+}
+
+function backspace() {
+  const r = round;
+  if (r.typed) r.typed = r.typed.slice(0, -1);
+  else r.swapPos = null;
+  updateInput();
+}
+
+function shake() {
+  const el = $('#word-entry');
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+}
+
+function status(html, kind = '') {
+  const st = $('#dock-status');
+  st.className = 'dock-status ' + kind;
+  st.innerHTML = html;
 }
 
 function currentParentPreview() {
   const r = round; const g = r.game;
-  const word = $('#word-input').value.toLowerCase();
+  const word = r.typed;
   const me = g.player('you');
   const leap = me.leapArmed && me.powers.leap > 0;
   const sel = r.selected ? g.node(r.selected) : null;
-  let cands = word.length === g.len ? g.candidateParents('you', word, { leap }).filter(n => !g.words.has(word)) : [];
-  // Partial input: highlight words that still could be parents.
+  let cands = word.length === g.len ? g.candidateParents('you', word, { leap }).filter(() => !g.words.has(word)) : [];
   if (word.length && word.length < g.len) {
     cands = [...g.nodes.values()].filter(n => g.canBuildOn('you', n) && !n.isTarget && hamming(n.word.slice(0, word.length), word) <= (leap ? 2 : 1));
   }
@@ -664,106 +739,106 @@ function updateInput() {
   const g = r.game;
   const { word, cands, parent, sel, leap } = currentParentPreview();
   const base = parent || sel;
-  const tileEls = $$('#tiles i');
-  tileEls.forEach((t, i) => {
+  const swapping = r.swapPos != null && !word;
+  $$('#tiles .tile').forEach((t, i) => {
     const c = word[i] || '';
-    t.textContent = c.toUpperCase();
-    t.className = '';
-    if (c) t.classList.add('filled');
-    if (base && c && base.word[i] !== c) t.classList.add('chg');
-    if (!c && base) { t.textContent = base.word[i].toUpperCase(); t.classList.add('ghost'); }
-    if (i === word.length) t.classList.add('caret');
+    t.className = 'tile';
+    if (word) {
+      t.textContent = (c || base?.word[i] || '').toUpperCase();
+      t.classList.add(c ? 'filled' : 'ghost');
+      if (base && c && base.word[i] !== c) t.classList.add('chg');
+      if (i === word.length) t.classList.add('caret');
+    } else {
+      // Idle: show the word you're building from; tap a letter to change it.
+      t.textContent = base ? base.word[i].toUpperCase() : '';
+      t.classList.add('base');
+      if (swapping && i === r.swapPos) t.classList.add('pick');
+    }
   });
+  // Show which letter is in the slot being changed.
+  $$('#kbd .key').forEach(k => k.classList.toggle('cur', swapping && base && k.dataset.key === base.word[r.swapPos]));
   r.board.setCandidates(word.length ? cands.map(n => n.id) : []);
-  $('#from-word').textContent = sel ? up(sel.word) : parent ? up(parent.word) : 'auto';
-  $('#from-chip').classList.toggle('auto', !sel);
   $('#word-entry').classList.toggle('leap', leap);
+  $('#word-entry').classList.toggle('swapping', swapping);
+  $('#btn-clear').hidden = !word && !swapping;
 
-  const st = $('#dock-status');
-  st.className = 'dock-status';
-  if (g.status !== 'playing') { st.textContent = g.status === 'ready' ? 'Get ready…' : 'Round over.'; return; }
-  if (r.targeting) { st.textContent = r.targeting === 'prune' ? '✂ Tap a rival\'s unbranched tip word to prune it. (Esc to cancel)' : '❄ Tap one of your words to freeze it for 10s. (Esc to cancel)'; st.classList.add('info'); return; }
-  if (!word) {
-    if (sel) {
-      const open = g.openMoves(sel.word).length;
-      st.innerHTML = `Building from <b>${up(sel.word)}</b> · ${open ? `${open} open move${open === 1 ? '' : 's'}` : 'dead end'}${leap ? ' · <b class="gold">Leap armed: change up to 2 letters</b>' : ''}`;
-    } else st.innerHTML = leap ? '<b class="gold">⤴ Leap armed</b> — your next word may change two letters.' : 'Type a word that changes one letter of any word on the tree — or tap a word first.';
+  if (g.status !== 'playing') { status(g.status === 'ready' ? 'Get ready…' : 'Round over.'); return; }
+  if (r.targeting) {
+    status(r.targeting === 'prune' ? '✂ Tap a rival\'s tip word to prune it — tap ✂ again to cancel' : '❄ Tap one of your words to freeze it — tap ❄ again to cancel', 'info');
     return;
   }
-  if (word.length < g.len) { st.textContent = `${g.len - word.length} more letter${g.len - word.length === 1 ? '' : 's'}…`; return; }
+  if (!word) {
+    if (!sel) { status('Tap a word on the tree to build from it.'); return; }
+    const open = g.openMoves(sel.word).length;
+    if (!g.canBuildOn('you', sel)) { status(`❄ <b>${up(sel.word)}</b> is frozen — tap another word`, 'bad'); return; }
+    if (!open) { status(`<b>${up(sel.word)}</b> is a dead end — tap another word`, 'bad'); return; }
+    if (leap) { status('<b class="gold">⤴ Leap armed</b> — type a word that changes two letters'); return; }
+    if (swapping) { status(`Change the <b>${up(sel.word[r.swapPos])}</b> in <b>${up(sel.word)}</b> → pick a new letter`); return; }
+    status(TOUCH ? `Tap a letter of <b>${up(sel.word)}</b> to change it` : `Type a word, or click a letter of <b>${up(sel.word)}</b> to change it`);
+    return;
+  }
+  if (word.length < g.len) { status(`${g.len - word.length} more letter${g.len - word.length === 1 ? '' : 's'}…`); return; }
   const res = g.check('you', parent?.id || sel?.id || null, word, { leap });
-  if (res.ok) {
-    st.innerHTML = `✓ <b>${up(word)}</b> grows from <b>${up(res.parent.word)}</b>${res.leapUsed ? ' <b class="gold">(uses Leap)</b>' : ''}${word === g.target ? ' — <b class="gold">that\'s the Crown!</b>' : ''}${cands.length > 1 && !sel ? ` <span class="muted">· Tab to switch (${cands.length})</span>` : ''}`;
-    st.classList.add('ok');
-  } else { st.textContent = '✗ ' + res.reason; st.classList.add('bad'); }
+  if (res.ok) status(`✓ <b>${up(word)}</b> grows from <b>${up(res.parent.word)}</b>`, 'ok');
+  else status('✗ ' + res.reason + ' <span class="muted">(⌫ to fix)</span>', 'bad');
 }
 
 function submit() {
   const r = round; if (!r) return;
   const g = r.game;
   const { word, parent, sel } = currentParentPreview();
-  if (g.status !== 'playing') return;
-  if (word.length !== g.len) { toast(`Words need ${g.len} letters.`, 'err'); sfx.reject(); return; }
+  if (g.status !== 'playing' || word.length !== g.len) return;
   const res = g.addWord('you', parent?.id || sel?.id || null, word);
-  if (res.ok) { $('#word-input').value = ''; r.cycleIdx = 0; }
+  if (res.ok) { r.typed = ''; r.cycleIdx = 0; }
   else r.board.reject(parent?.id || sel?.id);
   updateInput();
 }
 
-$('#word-input').addEventListener('input', (e) => {
-  e.target.value = e.target.value.replace(/[^a-z]/gi, '').toLowerCase();
-  if (round) { round.cycleIdx = 0; updateInput(); }
-});
-$('#word-input').addEventListener('keydown', (e) => {
-  if (!round) return;
-  if (e.key === 'Enter') { e.preventDefault(); submit(); }
-  else if (e.key === 'Tab') { e.preventDefault(); cycleParent(); }
-  else if (e.key === 'Escape') { e.preventDefault(); escape(); }
-  else if (/^[0-5]$/.test(e.key)) { e.preventDefault(); hotkey(e.key); }
-  else if (e.key === '+' || e.key === '=') { e.preventDefault(); round.board.zoomBy(1.2); }
-  else if (e.key === '-') { e.preventDefault(); round.board.zoomBy(1 / 1.2); }
-});
-$('#btn-grow').addEventListener('click', () => { submit(); $('#word-input').focus(); });
-$('#word-entry').addEventListener('click', () => $('#word-input').focus());
-$('#from-chip').addEventListener('click', () => { if (round?.selected) select(null); else cycleParent(); $('#word-input').focus(); });
-
 function cycleParent() {
   const r = round;
   const { word, cands } = currentParentPreview();
-  if (word.length === r.game.len && cands.length > 1) {
-    if (r.selected) { r.selected = null; r.board.setSelected(null); }
-    r.cycleIdx++;
-    updateInput();
-    const { parent } = currentParentPreview();
-    if (parent) r.board.focusNode(parent.id, { keepAuto: true });
-    return;
-  }
-  // No word typed: cycle selection through open nodes, warmest first.
+  if (word.length === r.game.len && cands.length > 1) { r.cycleIdx++; updateInput(); return; }
+  // Cycle the selected word through open words, warmest first.
   const g = r.game;
   const open = [...g.nodes.values()].filter(n => !n.isTarget && g.canBuildOn('you', n) && !g.isDeadEnd(n))
     .sort((a, b) => g.warmth(b.word) - g.warmth(a.word) || b.createdAt - a.createdAt);
   if (!open.length) return;
   const i = open.findIndex(n => n.id === r.selected);
   const next = open[(i + 1) % open.length];
-  select(next.id, { quiet: true });
+  r.typed = ''; r.swapPos = null;
+  select(next.id);
   r.board.focusNode(next.id, { keepAuto: true });
 }
 
 function escape() {
   const r = round;
   if (r.targeting) setTargeting(null);
-  else if ($('#word-input').value) { $('#word-input').value = ''; updateInput(); }
-  else select(null);
+  else { r.typed = ''; r.swapPos = null; updateInput(); }
 }
 
+// Physical keyboard (laptops, tablets with keyboards). Nothing to focus: just type.
 document.addEventListener('keydown', (e) => {
-  if (!round || document.body.dataset.screen !== 'game') return;
-  if (!$('#modal').hidden) return;
-  if (e.target === $('#word-input')) return;
-  if (e.key === 'Escape') { escape(); return; }
-  if (/^[0-5]$/.test(e.key)) { hotkey(e.key); return; }
-  if (/^[a-z]$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) $('#word-input').focus(); // type-anywhere
-  if (e.key === 'Enter') submit();
+  const r = round;
+  if (!r || document.body.dataset.screen !== 'game' || !$('#modal').hidden) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const g = r.game;
+  if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); letter(e.key.toLowerCase()); return; }
+  switch (e.key) {
+    case 'Backspace': e.preventDefault(); backspace(); break;
+    case 'Enter': e.preventDefault(); submit(); break;
+    case 'Escape': escape(); break;
+    case 'Tab': e.preventDefault(); cycleParent(); break;
+    case 'ArrowLeft': case 'ArrowRight': {
+      e.preventDefault();
+      if (r.typed) break;
+      const d = e.key === 'ArrowLeft' ? -1 : 1;
+      r.swapPos = r.swapPos == null ? (d > 0 ? 0 : g.len - 1) : (r.swapPos + d + g.len) % g.len;
+      updateInput();
+      break;
+    }
+    default:
+      if (/^[0-5]$/.test(e.key)) hotkey(e.key);
+  }
 });
 
 function hotkey(k) {
@@ -787,9 +862,8 @@ function renderPowers() {
     const n = me.powers[k];
     const active = (k === 'leap' && me.leapArmed) || r.targeting === k;
     const disabled = n <= 0 || g.status !== 'playing';
-    const sub = k === 'leap' && n <= 0 && g.rules.leapMode === 'stall' ? 'on stall' : `×${n}`;
-    return `<button class="power ${active ? 'active' : ''}" data-power="${k}" ${disabled ? 'disabled' : ''} title="${esc(POWER_INFO[k].desc)}">
-      <span class="p-ico">${POWER_ICON[k]}</span><span class="p-name">${POWER_INFO[k].name}</span><span class="p-n">${sub}</span><kbd>${POWER_ORDER.indexOf(k) + 1}</kbd></button>`;
+    return `<button class="power ${active ? 'active' : ''}" data-power="${k}" ${disabled ? 'disabled' : ''} title="${esc(POWER_INFO[k].name + ' — ' + POWER_INFO[k].desc)}">
+      <span class="p-ico">${POWER_ICON[k]}</span><span class="p-name">${POWER_INFO[k].name}</span><span class="p-n">${n > 0 ? n : ''}</span><kbd>${POWER_ORDER.indexOf(k) + 1}</kbd></button>`;
   }).join('');
   const el = $('#powers');
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
@@ -797,17 +871,16 @@ function renderPowers() {
 $('#powers').addEventListener('click', (e) => {
   const b = e.target.closest('[data-power]');
   if (b && !b.disabled) usePower(b.dataset.power);
-  $('#word-input').focus({ preventScroll: true });
 });
 
 function usePower(type) {
   const r = round; const g = r.game;
   if (g.status !== 'playing') return;
   const me = g.player('you');
-  if (me.powers[type] <= 0) { toast(`No ${POWER_INFO[type].name} left.`, 'err'); return; }
-  if (type === 'hint') { if (!g.useHint('you')) toast('No promising open words to hint at.', 'warn'); }
-  else if (type === 'seed') { if (!g.useSeed('you')) toast('Couldn\'t find a stepping stone right now.', 'warn'); }
-  else if (type === 'leap') { g.armLeap('you', !me.leapArmed); if (me.leapArmed) { sfx.power(); toast('⤴ Leap armed — your next word may change two letters.', 'info'); } }
+  if (me.powers[type] <= 0) return;
+  if (type === 'hint') { if (!g.useHint('you')) status('No promising open words to hint at right now.', 'bad'); }
+  else if (type === 'seed') { if (!g.useSeed('you')) status('No stepping stone found right now — try again soon.', 'bad'); }
+  else if (type === 'leap') { g.armLeap('you', !me.leapArmed); if (me.leapArmed) { sfx.power(); r.swapPos = null; } }
   else if (type === 'prune' || type === 'freeze') setTargeting(r.targeting === type ? null : type);
   renderPowers(); updateInput();
 }
@@ -821,31 +894,40 @@ function applyTargetPower(node) {
   const r = round; const g = r.game;
   const type = r.targeting;
   const res = type === 'prune' ? g.usePrune('you', node.id) : g.useFreeze('you', node.id);
-  if (!res.ok) { toast(res.reason, 'err'); sfx.reject(); return; }
+  if (!res.ok) { status('✗ ' + res.reason, 'bad'); sfx.reject(); shake(); return; }
   if (type === 'freeze') sfx.power();
   setTargeting(null);
 }
 
 // ---------- coach (tutorial tips) ----------
+function firstMoveExample(g) {
+  const next = g.parPath[1];
+  const i = [...g.root].findIndex((c, k) => c !== next[k]);
+  return { next, from: g.root[i], to: next[i] };
+}
 const COACH = {
-  basics: (g) => `<b>How to grow:</b> type a word that changes one letter of <b>${up(g.root)}</b> — e.g. <b>${up(g.parPath[1])}</b> — and press <kbd>Enter</kbd>.`,
-  warmth: () => '<b>Warmth:</b> the dots above each word count letters already in the Crown\'s spot. Build from the warmest word!',
-  hint: () => 'Stuck? Press <b>💡 Hint</b> (or <kbd>1</kbd>) to pulse the most promising word.',
-  leap: () => 'Arm <b>⤴ 2-Letter Leap</b> (<kbd>2</kbd>) to change two letters in one step. Only one per round!',
-  seed: () => '<b>🌱 Seed Drop</b> (<kbd>3</kbd>) reveals a stepping-stone word. Build toward it — it snaps into the tree.',
-  prune: () => '<b>✂ Prune</b> (<kbd>4</kbd>) snips a rival\'s tip word. <b>❄ Freeze</b> (<kbd>5</kbd>) protects your own word for 10s.',
+  basics: (g) => {
+    const ex = firstMoveExample(g);
+    return TOUCH
+      ? `<b>How to grow:</b> tap the <b>${up(ex.from)}</b> in <b>${up(g.root)}</b> below, then tap <b>${up(ex.to)}</b> → <b>${up(ex.next)}</b> sprouts!`
+      : `<b>How to grow:</b> click the <b>${up(ex.from)}</b> in <b>${up(g.root)}</b> below and press <b>${up(ex.to)}</b> — or just type <b>${up(ex.next)}</b>.`;
+  },
+  warmth: () => '<b>Warmth:</b> dots above a word = letters already in the Crown\'s spot. Tap the warmest word and build from it!',
+  hint: () => 'Stuck? Tap <b>💡</b> to light up the most promising word.',
+  leap: () => 'Tap <b>⤴</b> to arm a 2-Letter Leap, then type a word that changes two letters. One per round!',
+  seed: () => 'Tap <b>🌱</b> to reveal a stepping-stone word. Build toward it.',
+  prune: () => 'Tap <b>✂</b> then a rival\'s tip word to snip it. <b>❄</b> protects your own word for 10s.',
 };
 function showCoach(kind) {
   const c = $('#coach');
   if (!kind || !COACH[kind]) { c.hidden = true; return; }
   c.innerHTML = `<div>${COACH[kind](round.game)}</div><button class="icon-btn sm" aria-label="Dismiss tip">✕</button>`;
   c.hidden = false;
-  const refit = () => { if (round?.board.autoFit) round.board.fit(); };
-  refit();
-  c.querySelector('button').onclick = () => { c.hidden = true; refit(); };
+  const close = () => { c.hidden = true; if (round?.board.autoFit) round.board.fit(); };
+  c.querySelector('button').onclick = close;
   const g = round.game;
-  const off = g.on('add', ({ player }) => { if (player.id === 'you' && kind === 'basics') { setTimeout(() => { c.hidden = true; refit(); }, 2500); off(); } });
-  if (kind !== 'basics') setTimeout(() => { c.hidden = true; refit(); }, 14000);
+  // Tips disappear on their own once you act — no extra taps needed.
+  const off = g.on('add', ({ player }) => { if (player.id === 'you') { setTimeout(close, kind === 'basics' ? 1500 : 4000); off(); } });
 }
 
 // ---------- pause ----------
@@ -856,16 +938,12 @@ function pause() {
   openModal(`<div class="pause"><h2>Paused</h2><p class="muted">${up(r.spec.root)} → ${up(r.spec.target)} · ${fmt(r.game.remaining)} left</p>
     <div class="modal-actions col"><button class="btn primary big" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart</button><button class="btn ghost" id="p-quit">Quit to menu</button></div></div>`,
   { onClose: () => r.clock.resume() });
-  $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); $('#word-input').focus(); };
+  $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); };
   $('#p-restart').onclick = () => { closeModal(); startRound(r.spec); };
   if (r.spec.kind === 'duel') $('#p-restart').remove(); // no take-backs in a duel
   $('#p-quit').onclick = () => { closeModal(); endRoundCleanup(); show(r.spec.kind === 'campaign' ? 'campaign' : 'home'); };
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && round && round.game.status === 'playing' && $('#modal').hidden) pause(); });
-
-$('#zoom-in').addEventListener('click', () => round?.board.zoomBy(1.25));
-$('#zoom-out').addEventListener('click', () => round?.board.zoomBy(1 / 1.25));
-$('#zoom-fit').addEventListener('click', () => round?.board.setAutoFit(true));
 
 // ======================================================================
 // Results
@@ -876,7 +954,6 @@ function finishRound() {
   r.ended = true;
   setTargeting(null);
   select(null);
-  $('#word-input').blur();
   updateInput();
   const g = r.game;
   const spec = r.spec;
@@ -969,8 +1046,8 @@ function finishRound() {
     if ($('#r-next')) $('#r-next').onclick = () => { closeModal(); openLevelIntro(next); };
     if ($('#r-new')) $('#r-new').onclick = () => { closeModal(); startQuick(); };
     if ($('#r-share')) $('#r-share').onclick = async () => {
-      try { await navigator.clipboard.writeText(shareText); toast('Copied result to clipboard!', 'info'); }
-      catch { toast(shareText, 'info'); }
+      try { await navigator.clipboard.writeText(shareText); $('#r-share').textContent = 'Copied ✓'; }
+      catch { $('#r-share').textContent = 'Copy failed'; }
     };
   };
   setTimeout(r.showResults, won ? 1400 : 900);

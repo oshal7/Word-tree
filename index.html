@@ -97,17 +97,18 @@
     <section class="screen game-screen" id="screen-game" hidden>
       <svg id="board" class="board" role="img" aria-label="Word tree board"></svg>
 
+      <div class="timebar" id="timebar" aria-hidden="true"><i></i><span id="timebar-sec"></span></div>
       <header class="hud-top">
-        <button class="icon-btn" id="btn-pause" aria-label="Pause">❚❚</button>
+        <button class="icon-btn sm" id="btn-pause" aria-label="Pause">❚❚</button>
         <div class="puzzle-title">
           <div class="pt-words"><span id="hud-root">HARM</span><i>→</i><span id="hud-target" class="crown-word">FREE</span></div>
-          <div class="pt-meta" id="hud-meta">Co-op · Easy · Par 4</div>
+          <div class="pt-meta" id="hud-meta"></div>
+          <div class="hud-players" id="hud-players"></div>
         </div>
-        <div class="timer" id="hud-timer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="t-bg"/><circle cx="18" cy="18" r="15.5" class="t-fg" id="timer-ring"/></svg><span id="timer-text">3:00</span></div>
+        <button class="icon-btn sm side-toggle" id="side-toggle" aria-label="Show players and activity">☰</button>
       </header>
 
       <aside class="side" id="side">
-        <button class="side-toggle" id="side-toggle" aria-label="Toggle activity panel">☰</button>
         <div class="side-inner">
           <h3>Players</h3>
           <ul class="players" id="players"></ul>
@@ -115,31 +116,20 @@
           <ol class="feed" id="feed"></ol>
         </div>
       </aside>
-
-      <div class="zoom-ctrls">
-        <button class="icon-btn sm" id="zoom-in" aria-label="Zoom in">＋</button>
-        <button class="icon-btn sm" id="zoom-out" aria-label="Zoom out">－</button>
-        <button class="icon-btn sm on" id="zoom-fit" aria-label="Auto-fit the whole tree" title="Auto-fit (0)">⤢</button>
-      </div>
+      <div class="ticker" id="ticker" aria-live="polite"></div>
 
       <footer class="dock" id="dock">
-        <div class="toast-wrap" id="toasts" aria-live="polite"></div>
         <div class="coach" id="coach" hidden></div>
-        <div class="dock-row">
-          <button class="from-chip" id="from-chip" title="Tab cycles between possible parent words">
-            <small>building from</small><b id="from-word">auto</b>
-          </button>
-          <label class="word-entry" id="word-entry">
-            <input id="word-input" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Type a word">
-            <span class="tiles" id="tiles"></span>
-          </label>
-          <button class="btn primary grow-btn" id="btn-grow">Grow ↵</button>
-        </div>
-        <div class="dock-status" id="dock-status">Type a word that changes one letter of any word on the tree.</div>
         <div class="powers" id="powers"></div>
+        <div class="dock-status" id="dock-status"></div>
+        <div class="dock-row">
+          <div class="word-entry" id="word-entry">
+            <span class="tiles" id="tiles"></span>
+            <button class="icon-btn sm clear-btn" id="btn-clear" aria-label="Clear" hidden>✕</button>
+          </div>
+        </div>
+        <div class="kbd" id="kbd"></div>
       </footer>
-
-      <div class="countdown" id="countdown" hidden></div>
     </section>
 
     <!-- MODAL -->

@@ -60,7 +60,7 @@ The Android project is generated from `capacitor.config.json` + `assets/` (icon 
 - **Dead ends**: a word with no unused one-letter neighbours dims automatically.
 - **Live cursors**: each player's cursor sits on the word they're working from, so every action is visible before it happens.
 - **Activity feed**: every word, steal, prune, freeze and hint is logged. Click an entry to fly the camera to that word.
-- **Auto-zoom camera**: the board re-fits smoothly as the tree grows. Drag to pan, scroll or pinch to zoom, and double-click or `0` to re-fit. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
+- **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
 
 ### Powers
 | Key | Power | Effect |
@@ -88,7 +88,13 @@ The word level picks the Root/Crown words, the words bots play, what Hint Pulse 
 - **Hard**: 5-letter words with warmth hidden.
 
 ### Controls
-Just start typing. The word attaches to the selected word, or else automatically to the best matching word on the tree; the dock previews which one before you press **Enter**. `Tab` cycles the parent word and `Esc` clears. You can also tap or click words.
+Designed phone-first: during a round the system keyboard never opens, so the tree keeps the screen.
+- **Swap (2 taps):** the word you're building from is shown as big tiles. Tap a letter, then a new letter on the built-in game keyboard; if that makes a real word it grows instantly.
+- **Type:** type any whole word. It grows as soon as it's valid, attached to the selected word or the best matching word on the tree.
+- Tap a word on the tree to build from it. After you place a word you keep building from it.
+- Keyboard: type freely, `←`/`→` + a letter swaps, `Tab` picks another word, `Esc` clears, `1`–`5` powers.
+- No zoom buttons: the camera follows the tree on its own and only re-zooms when it really has to. Pinch or drag to look around; it resumes following after 5s.
+- Time is a thin bar at the top. A one-line ticker reports what other players did, including "⚠ Mira is one letter from the Crown!" alerts. There are no pop-up toasts.
 
 ## Content
 

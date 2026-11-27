@@ -3,7 +3,7 @@
 import { changedPositions } from './dict.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const TILE = 22;          // width per letter
+const TILE = 20;          // width per letter
 const CARD_H = 38;
 const LEVEL_H = 100;      // vertical distance between depths
 const GAP = 14;           // horizontal gap between sibling subtrees
@@ -30,7 +30,7 @@ export class Board {
     this.onBackgroundClick = onBackgroundClick || (() => {});
     this.getInsets = getInsets || (() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
     this.reducedMotion = !!reducedMotion;
-    this.nodeW = game.len * TILE + 16;
+    this.nodeW = game.len * TILE + 14;
 
     svg.innerHTML = '';
     const defs = el('defs', {}, svg);
@@ -68,7 +68,14 @@ export class Board {
   }
 
   // ---------- public API ----------
-  nodeAdded(node) { this._addView(node, true); this.relayout(); if (this.autoFit) this.fit(); }
+  nodeAdded(node) {
+    this._addView(node, true);
+    // New words glow for a moment so you can see what just appeared, and where.
+    const v = this.views.get(node.id);
+    if (v) { v.g.classList.add('fresh'); setTimeout(() => v.g.classList.remove('fresh'), 2600); }
+    this.relayout();
+    if (this.autoFit) this.fit();
+  }
   nodeRemoved(node) {
     const v = this.views.get(node.id);
     if (v) {
@@ -181,7 +188,11 @@ export class Board {
     const w = Math.max(100, r.width - ins.left - ins.right - pad * 2);
     const h = Math.max(100, r.height - ins.top - ins.bottom - pad * 2);
     const bw = box.maxX - box.minX, bh = box.maxY - box.minY;
-    const k = Math.max(0.12, Math.min(1.35, w / bw, h / bh));
+    const fitK = Math.max(0.12, Math.min(1.35, w / bw, h / bh));
+    // Calm camera: zoom out as soon as the tree no longer fits, but only zoom back in when there's
+    // lots of spare room. Small growth just pans, so the board doesn't keep breathing in and out.
+    let k = fitK;
+    if (!immediate && this.autoFit && this.camT.k < fitK && fitK < this.camT.k * 1.12) k = this.camT.k;
     const cx = (box.minX + box.maxX) / 2, cy = (box.minY + box.maxY) / 2;
     this.camT = {
       k,
@@ -226,7 +237,7 @@ export class Board {
     const a = this.reducedMotion ? 1 : 1 - Math.pow(0.0008, dt / 1000); // smooth, frame-rate independent
     const ac = this.reducedMotion ? 1 : 1 - Math.pow(0.004, dt / 1000);
     // Resume auto-follow a while after the player stops panning/zooming by hand.
-    if (!this.autoFit && this.lastManual && performance.now() - this.lastManual > 12000) { this.lastManual = 0; this.setAutoFit(true); }
+    if (!this.autoFit && this.lastManual && performance.now() - this.lastManual > 5000) { this.lastManual = 0; this.setAutoFit(true); }
     for (const v of this.views.values()) {
       v.x = lerp(v.x, v.tx, a); v.y = lerp(v.y, v.ty, a);
       v.g.setAttribute('transform', `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)})`);
@@ -348,20 +359,26 @@ export class Board {
     const r = this.svg.getBoundingClientRect();
     const ins = this.getInsets();
     const vw = Math.max(200, r.width - ins.left - ins.right), vh = Math.max(200, r.height - ins.top - ins.bottom);
-    const horiz = this.horiz = vh > vw * 1.15;
-    this.svg.classList.toggle('horiz', horiz);
+    // Try both orientations (and several stack heights) and keep whichever shows words largest.
+    // Strong stickiness: the tree only flips orientation when the other is clearly better.
+    if (this.horiz === undefined) this.horiz = vh > vw * 1.15;
     let best = null;
-    for (const rows of horiz ? [1] : [1, 2, 3, 4, 5, 6, 8]) {
-      const L = this._layout(rows, horiz);
-      const bw = L.maxX - L.minX + W + (horiz ? L.DSTEP * 1.3 : 40);
-      const bh = L.maxY - L.minY + (horiz ? CARD_H + 40 : LEVEL_H * 1.6 + CARD_H);
-      const k = Math.min(vw / bw, vh / bh);
-      // Prefer fewer stacked rows unless stacking clearly helps; favour the current choice (less jitter).
-      L.rows = rows;
-      L.score = Math.min(k, 1.1) * (rows === this.stackRows ? 1.08 : 1) * (1 - 0.02 * rows);
-      if (!best || L.score > best.score) best = L;
-      if (k >= 1 && rows === 1) break; // plenty of room, no need to stack
+    for (const horiz of [false, true]) {
+      for (const rows of horiz ? [1] : [1, 2, 3, 4, 5, 6, 8]) {
+        const L = this._layout(rows, horiz);
+        const bw = L.maxX - L.minX + W + (horiz ? L.DSTEP * 1.3 : 40);
+        const bh = L.maxY - L.minY + (horiz ? CARD_H + 40 : LEVEL_H * 1.6 + CARD_H);
+        const k = Math.min(vw / bw, vh / bh);
+        L.rows = rows; L.horiz = horiz;
+        L.score = Math.min(k, 1.1)
+          * (rows === this.stackRows && horiz === this.horiz ? 1.05 : 1)  // less jitter
+          * (horiz === this.horiz ? 1.3 : 1)                               // don't flip lightly
+          * (1 - 0.01 * rows);                                             // prefer fewer stacks
+        if (!best || L.score > best.score) best = L;
+      }
     }
+    const horiz = this.horiz = best.horiz;
+    this.svg.classList.toggle('horiz', horiz);
     this.stackRows = best.rows;
     for (const [id, p] of best.pos) {
       const v = this.views.get(id);
