@@ -35,12 +35,14 @@
             </g>
           </svg>
           <h1 class="logo">Word<span>Tree</span></h1>
-          <p class="tagline">Grow a tree of words, one letter at a time.<br>Race your friends — or swarm together — to reach the Crown.</p>
+          <p class="tagline">Grow a tree of words, one letter at a time.<br>Race clever rivals — or swarm together — to reach the Crown.</p>
         </div>
         <div class="vocab-pick" id="vocab-home"></div>
         <div class="home-menu">
           <button class="btn big primary" data-go="campaign"><span class="bi">🌱</span><span><b>Campaign</b><small id="home-campaign-sub">30 handcrafted levels</small></span></button>
           <button class="btn big" data-go="daily"><span class="bi">📅</span><span><b>Daily Tree</b><small id="home-daily-sub">A new puzzle every day</small></span></button>
+          <button class="btn big run-btn" data-go="run"><span class="bi">🌲</span><span><b>Forest Run</b><small id="home-run-sub">Endless — solve as many trees as you can</small></span></button>
+          <button class="btn big twist-btn" data-go="twist"><span class="bi" id="home-twist-ico">🌀</span><span><b id="home-twist-name">Weekly Twist</b><small id="home-twist-sub">A new rule every week</small></span></button>
           <button class="btn big duel-btn" data-go="duel"><span class="bi">⚔️</span><span><b>Bot Duel</b><small id="home-duel-sub">1-on-1 vs a bot · timed rounds</small></span></button>
           <button class="btn big" data-go="quick"><span class="bi">⚡</span><span><b>Quick Play</b><small>Co-op or Race with 1–8 players</small></span></button>
           <button class="btn big ghost" data-go="howto"><span class="bi">📖</span><span><b>How to Play</b><small>Rules, powers &amp; tips</small></span></button>
@@ -48,6 +50,7 @@
         <div class="home-foot">
           <label class="name-field">Your name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
           <button class="chip-btn" id="toggle-sound" aria-pressed="true">🔊 Sound</button>
+          <button class="chip-btn" id="toggle-haptics" aria-pressed="true">📳 Vibration</button>
           <button class="chip-btn" id="toggle-motion" aria-pressed="false">🌀 Reduce motion</button>
         </div>
       </div>
@@ -105,6 +108,7 @@
           <div class="pt-meta" id="hud-meta"></div>
           <div class="hud-players" id="hud-players"></div>
         </div>
+        <div class="hud-score" id="hud-score" title="Your score"><b id="score-val">0</b><small>pts</small></div>
         <button class="icon-btn sm side-toggle" id="side-toggle" aria-label="Show players and activity">☰</button>
       </header>
 
@@ -118,11 +122,13 @@
       </aside>
       <div class="ticker" id="ticker" aria-live="polite"></div>
 
+      <div class="run-banner" id="run-banner" hidden></div>
       <footer class="dock" id="dock">
         <div class="coach" id="coach" hidden></div>
         <div class="powers" id="powers"></div>
         <div class="dock-status" id="dock-status"></div>
         <div class="dock-row">
+          <div class="combo" id="combo" hidden><b id="combo-x">×2</b><small>combo</small><i id="combo-bar"></i></div>
           <div class="word-entry" id="word-entry">
             <span class="tiles" id="tiles"></span>
             <button class="icon-btn sm clear-btn" id="btn-clear" aria-label="Clear" hidden>✕</button>

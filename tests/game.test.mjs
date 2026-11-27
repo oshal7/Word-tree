@@ -148,3 +148,51 @@ test('word levels: bots in a Simple game play simple words', () => {
   const words = [...g.nodes.values()].filter(n => n.owner).map(n => n.word);
   assert.ok(words.every(w => d.vocab('simple').has(w) || w === 'warm'), `non-simple words: ${words.filter(w => !d.core.has(w))}`);
 });
+
+test('scoring: words score, combos multiply, bridges and crown pay out', () => {
+  const { g, clock } = makeGame({ mode: 'coop' });
+  const scores = [];
+  g.on('score', e => scores.push(e));
+  g.addWord('a', null, 'hard');            // closer to FREE? hard is on the par path -> bridge
+  clock.advance(1000); g.addWord('a', null, 'herd');
+  clock.advance(9000); g.addWord('a', null, 'heed'); // combo broken
+  assert.equal(scores[0].combo, 1);
+  assert.equal(scores[1].combo, 2);
+  assert.equal(scores[2].combo, 1);
+  assert.ok(scores[0].bridge && scores[1].bridge, 'par-path words are bridges');
+  assert.equal(scores[1].points, scores[1].base * 2);
+  for (const w of ['feed', 'fled', 'flee', 'free']) { clock.advance(500); g.addWord('a', null, w); }
+  assert.ok(scores.at(-1).parts.some(([k]) => k === 'crown'));
+  assert.equal(g.player('a').score, scores.reduce((s, e) => s + e.points, 0));
+});
+
+test('fruit ripens on the tree and goes to whoever builds from it first', () => {
+  const { g, clock } = makeGame({ mode: 'coop' });
+  let ripe = null;
+  g.on('fruit', e => { ripe = e; });
+  clock.advance(13000); g.tick();
+  assert.ok(ripe, 'fruit spawned');
+  const before = g.player('b').score;
+  const word = g.openMoves(ripe.node.word)[0];
+  const res = g.addWord('b', ripe.node.id, word);
+  assert.ok(res.ok);
+  assert.equal(g.fruits.has(ripe.node.id), false);
+  assert.ok(g.player('b').fruits === 1 && g.player('b').score > before);
+});
+
+test('locked-letter twist rejects changing the locked position', () => {
+  const { g } = makeGame({ twist: 'lock', lockPos: 0 });
+  assert.equal(g.addWord('a', null, 'farm').ok, false);
+  assert.equal(g.addWord('a', null, 'hard').ok, true);
+});
+
+test('weekly twist + lock puzzles are solvable without touching the lock', async () => {
+  const { weeklyTwist, generateLockPuzzle } = await import('../js/levels.js');
+  for (let i = 0; i < 5; i++) {
+    const p = generateLockPuzzle(mulberry32(i + 1));
+    const d = getDict(4);
+    const within = new Set([...d.vocab('everyday')].filter(w => w[p.lockPos] === p.root[p.lockPos]));
+    assert.ok(d.shortestPath(p.root, p.target, { within }), `${p.root}>${p.target}`);
+  }
+  assert.deepEqual(weeklyTwist(new Date('2026-11-24')), weeklyTwist(new Date('2026-11-26')));
+});

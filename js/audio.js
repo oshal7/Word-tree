@@ -39,6 +39,26 @@ export const sfx = {
   tick: () => tone(1200, { dur: 0.03, vol: 0.05 }),
   go: () => tone(784, { type: 'triangle', dur: 0.25, vol: 0.18 }),
   count: () => tone(523, { type: 'triangle', dur: 0.12, vol: 0.12 }),
+  combo: (n) => { const f = SCALE[Math.min(SCALE.length - 1, n)] * 2; tone(f, { type: 'triangle', dur: 0.09, vol: 0.08, delay: 0.05 }); },
+  bridge: () => { [659.25, 987.77, 1318.5].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.2, vol: 0.12, delay: i * 0.06 })); },
+  fruit: () => { tone(1046.5, { dur: 0.08, vol: 0.12 }); tone(1568, { dur: 0.16, vol: 0.1, delay: 0.07 }); },
+  heartbeat: () => { tone(70, { type: 'sine', dur: 0.12, vol: 0.35 }); tone(62, { type: 'sine', dur: 0.14, vol: 0.28, delay: 0.18 }); },
   win: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.35, vol: 0.16, delay: i * 0.09 })),
   lose: () => [392, 349.2, 311.1, 261.6].forEach((f, i) => tone(f, { type: 'sine', dur: 0.3, vol: 0.12, delay: i * 0.12 })),
 };
+
+// Haptics: Capacitor plugin in the Android app, Vibration API on the web, silent elsewhere.
+const H = () => window.Capacitor?.Plugins?.Haptics;
+export function haptic(kind = 'light') {
+  if (store.get().haptics === false) return;
+  try {
+    const h = H();
+    if (h) {
+      if (kind === 'success') return h.notification({ type: 'SUCCESS' });
+      if (kind === 'warn') return h.notification({ type: 'WARNING' });
+      return h.impact({ style: kind === 'heavy' ? 'HEAVY' : kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
+    }
+    const ms = { light: 12, medium: 25, heavy: 45, success: [30, 60, 30], warn: [20, 40, 20, 40, 20] }[kind] || 12;
+    navigator.vibrate?.(ms);
+  } catch { /* no haptics available */ }
+}

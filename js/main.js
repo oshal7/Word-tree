@@ -1,10 +1,10 @@
-import { Game, POWER_INFO, DIFFICULTY } from './engine.js';
-import { Bot, BOT_NAMES, BOT_SKILL } from './bots.js';
+import { Game, POWER_INFO, DIFFICULTY, FRUIT, COMBO_MS } from './engine.js';
+import { Bot, BOT_NAMES, BOT_SKILL, PERSONAS } from './bots.js';
 import { Board } from './board.js';
-import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS, WORD_LEVELS } from './levels.js';
+import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS, WORD_LEVELS, weeklyTwist, RUN, runDifficulty } from './levels.js';
 import { getDict, hamming, matches } from './dict.js';
 import { store } from './storage.js';
-import { sfx } from './audio.js';
+import { sfx, haptic } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -29,6 +29,8 @@ function show(id) {
   if (id === 'howto') renderHowTo();
   if (id === 'duel') renderDuel();
   if (id === 'daily') { show('home'); startDaily(); }
+  if (id === 'run') { show('home'); startRun(); }
+  if (id === 'twist') { show('home'); startTwist(); }
 }
 
 document.addEventListener('click', (e) => {
@@ -56,14 +58,22 @@ function renderHome() {
   const d = dailyPuzzle(undefined, vocab());
   const done = s.daily[dailyKey(d)];
   $('#home-daily-sub').textContent = done ? `#${d.number} solved in ${done.steps} steps ✓` : `Puzzle #${d.number} · ${DIFFICULTY[d.difficulty].label}`;
+  const bestRun = s.best?.run || 0;
+  $('#home-run-sub').textContent = bestRun ? `Best: ${bestRun} points · endless puzzles` : 'Endless — solve as many trees as you can';
+  const tw = weeklyTwist(new Date(), vocab());
+  $('#home-twist-ico').textContent = tw.icon;
+  $('#home-twist-name').textContent = `Weekly Twist: ${tw.name}`;
+  $('#home-twist-sub').textContent = tw.desc;
   const dr = Object.values(s.duel || {}).reduce((a, d) => ({ w: a.w + d.w, l: a.l + d.l }), { w: 0, l: 0 });
   $('#home-duel-sub').textContent = dr.w + dr.l ? `Duel record ${dr.w}W – ${dr.l}L` : '1-on-1 vs a bot · timed rounds';
   $('#toggle-sound').setAttribute('aria-pressed', s.sound);
   $('#toggle-sound').textContent = s.sound ? '🔊 Sound' : '🔇 Muted';
   $('#toggle-motion').setAttribute('aria-pressed', s.reducedMotion);
+  $('#toggle-haptics').setAttribute('aria-pressed', s.haptics !== false);
 }
 $('#player-name').addEventListener('input', (e) => store.set({ name: e.target.value.trim().slice(0, 12) || 'You' }));
 $('#toggle-sound').addEventListener('click', () => { store.set({ sound: !store.get().sound }); renderHome(); });
+$('#toggle-haptics').addEventListener('click', () => { store.set({ haptics: store.get().haptics === false }); haptic('medium'); renderHome(); });
 $('#toggle-motion').addEventListener('click', () => { store.set({ reducedMotion: !store.get().reducedMotion }); applyMotion(); renderHome(); });
 function applyMotion() { document.body.classList.toggle('reduced-motion', !!store.get().reducedMotion); }
 
@@ -180,6 +190,111 @@ function startDaily() {
     bots: [], powers: { hint: 2, leap: d.difficulty === 'easy' ? 0 : 1, seed: 1 }, time: 300, daily: d,
     intro: 'Everyone gets the same Root and Crown today. Fewer steps and less time = a better score to share.',
   });
+}
+
+// ---------- weekly twist ----------
+function startTwist() {
+  const w = weeklyTwist(new Date(), vocab());
+  openIntro({
+    kind: 'twist', name: `Weekly Twist · ${w.name}`, root: w.root, target: w.target, mode: 'race', difficulty: w.difficulty,
+    bots: [{ skill: 'rookie' }, { skill: 'skilled' }, { skill: 'rookie' }],
+    powers: { hint: 1, prune: 1, freeze: 1, leap: w.twist === 'lock' ? 0 : 1 }, time: w.time,
+    twist: w.twist, lockPos: w.lockPos,
+    intro: `${w.icon} ${w.desc} Same puzzle for everyone this week — race 3 rivals to the Crown.`,
+  });
+}
+
+// ---------- forest run (endless) ----------
+function startRun() {
+  const run = { index: -1, bankMs: RUN.startMs, score: 0, solved: 0, words: 0, bestCombo: 0, bridges: 0 };
+  const spec = runSpec(run);
+  openIntro({ ...spec, intro: `Solve tree after tree before your time runs out. Every Crown adds ${RUN.crownBonusMs / 1000}s (more if you beat par). Stuck? Skip for −${RUN.skipCostMs / 1000}s. Trees get harder as you go.` });
+}
+function runSpec(run) {
+  run.index++;
+  const difficulty = runDifficulty(run.index);
+  const { root, target } = generatePuzzle(difficulty, Math.random, vocab());
+  return {
+    kind: 'run', name: 'Forest Run', root, target, mode: 'solo', difficulty, bots: [],
+    powers: { hint: 1, leap: difficulty === 'easy' ? 0 : 1 }, time: run.bankMs / 1000, run,
+  };
+}
+/** Fold a finished/skipped puzzle into the run totals. */
+function bankRun(r) {
+  const run = r.spec.run, me = r.game.player('you');
+  run.score += me.score; run.words += me.placed; run.bridges += me.bridges;
+  run.bestCombo = Math.max(run.bestCombo, me.bestCombo);
+}
+function runBanner(html) {
+  const b = $('#run-banner');
+  b.innerHTML = html; b.hidden = false;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  setTimeout(() => { b.hidden = true; }, 1500);
+}
+function runRoundEnd(r) {
+  const g = r.game, run = r.spec.run;
+  bankRun(r);
+  if (g.status !== 'won') { finishRun(r); return; }
+  run.solved++;
+  const steps = g.winPath.length - 1;
+  const bonus = RUN.crownBonusMs + Math.max(0, g.par + 2 - steps) * RUN.underParBonusMs;
+  run.bankMs = Math.min(RUN.maxMs, g.remaining + bonus);
+  sfx.win();
+  runBanner(`<b>♛ ${up(g.target)}</b><small>+${Math.round(bonus / 1000)}s · tree ${run.solved} solved</small>`);
+  setTimeout(() => { if (round === r) startRound(runSpec(run)); }, 1500);
+}
+function skipRunPuzzle() {
+  const r = round, g = r.game, run = r.spec.run;
+  if (g.status !== 'playing') return;
+  const left = g.remaining - RUN.skipCostMs;
+  if (left <= 1000) { g.timeLimitMs = g.elapsed; return; } // not enough time: the run ends
+  r.ended = true;
+  bankRun(r);
+  run.bankMs = left;
+  sfx.reject();
+  runBanner(`<b>⏭ Skipped</b><small>−${RUN.skipCostMs / 1000}s</small>`);
+  startRound(runSpec(run));
+}
+function finishRun(r) {
+  const run = r.spec.run, g = r.game;
+  const s = store.get();
+  s.best ||= {};
+  const prev = s.best.run || 0;
+  const best = run.score > prev;
+  if (best) s.best.run = run.score;
+  s.stats.played++; s.stats.words += run.words;
+  store.save();
+  sfx.lose(); haptic('warn');
+  const nm = g.nearMiss();
+  setTimeout(() => {
+    if (round !== r) return;
+    openModal(`<div class="results">
+      <div class="res-emoji">🌲</div>
+      <h2>Forest Run over</h2>
+      <div class="score-line ${best ? 'best' : ''}"><div class="sc-main"><b>${run.score}</b><small>points${best ? ' · <span class="gold">NEW BEST!</span>' : prev ? ` · best ${prev}` : ''}</small></div>
+        <div class="sc-bits"><span>🌳 ${run.solved} tree${run.solved === 1 ? '' : 's'} solved</span><span>🔥 Best combo ×${run.bestCombo}</span><span>🌉 ${run.bridges} bridges</span><span>✏️ ${run.words} words</span></div></div>
+      ${nm?.path ? `<div class="near-miss">Last tree: <b>${up(g.root)} → ${up(g.target)}</b>. ${nm.d === 1 ? `<b>${up(nm.node.word)}</b> was one letter away!` : `From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}`}</div>` : ''}
+      <div class="modal-actions"><button class="btn ghost" id="r-menu">Menu</button><button class="btn ghost" id="r-view">View tree</button><button class="btn primary" id="r-run">Run again ▶</button></div>
+    </div>`, { dismissable: false });
+    $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); show('home'); };
+    $('#r-view').onclick = () => { closeModal(); showReviewBar(); };
+    $('#r-run').onclick = () => { closeModal(); const fresh = { index: -1, bankMs: RUN.startMs, score: 0, solved: 0, words: 0, bestCombo: 0, bridges: 0 }; startRound(runSpec(fresh)); };
+    r.showResults = () => finishRun(r);
+    autoAdvance($('#r-run'));
+  }, 900);
+}
+
+// ---------- bot taunts (races & duels) ----------
+const tauntAt = new Map();
+function taunt(player, kind, chance = 1) {
+  const r = round;
+  if (!r || !player?.isBot || r.game.mode !== 'race') return;
+  const lines = PERSONAS[player.name]?.lines?.[kind];
+  if (!lines || Math.random() > chance) return;
+  const t = performance.now();
+  if (t - (tauntAt.get(player.id) || 0) < 9000 && kind !== 'win') return;
+  tauntAt.set(player.id, t);
+  ticker(`<b style="color:${player.color}">${esc(player.name)}:</b> “${esc(lines[Math.floor(Math.random() * lines.length)])}”`, player.color);
 }
 
 // ---------- bot duel ----------
@@ -352,7 +467,7 @@ function openIntro(spec) {
         <div><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Gardeners'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
         <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].desc)}">${POWER_ICON[k]} ${POWER_INFO[k].name} ×${v}</span>`).join('') || '<span>None</span>'}${stallLeap ? '<span title="Unlocks after 15s with no new words">⤴ Leap on stall</span>' : ''}</div></div>
       </div>
-      <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span><span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
+      <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span>${spec.twist ? `<span>${{ blitz: '⚡ Blitz', fog: '🌫 Fog', lock: `🔒 Letter ${(spec.lockPos ?? 0) + 1} locked` }[spec.twist]}</span>` : ''}<span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
       <div class="modal-actions">
         <button class="btn ghost" id="intro-back">Back</button>
         <button class="btn primary big" id="intro-go">Play ▶</button>
@@ -399,16 +514,20 @@ function startRound(spec) {
   const game = new Game({
     root: spec.root, target: spec.target, mode: spec.mode === 'solo' ? 'coop' : spec.mode, difficulty: spec.difficulty,
     timeLimitMs: spec.time * 1000, players: [you, ...botPlayers], now: clock.now, vocab: spec.vocab || vocab(),
+    twist: spec.twist || null, lockPos: spec.lockPos,
   });
   game.displayMode = spec.mode;
   const r = round = {
-    spec, game, clock, selected: null, typed: '', swapPos: null, cycleIdx: 0, targeting: null,
+    spec, game, clock, run: spec.run || null, selected: null, typed: '', swapPos: null, cycleIdx: 0, targeting: null,
     raf: 0, last: performance.now(), lastSec: null, ended: false, warned: new Set(),
   };
 
   $('#hud-root').textContent = up(spec.root);
   $('#hud-target').textContent = up(spec.target);
-  $('#hud-meta').textContent = spec.kind === 'duel'
+  $('#hud-meta').textContent = spec.kind === 'run'
+    ? `Forest Run · Tree ${spec.run.index + 1} · ${spec.run.solved} solved`
+    : spec.kind === 'twist' ? `${spec.name} · Par ${game.par}`
+    : spec.kind === 'duel'
     ? `Round ${spec.series.round} · ${spec.series.you}–${spec.series.bot} vs ${spec.bots[0].name} · Par ${game.par}`
     : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
@@ -427,6 +546,7 @@ function startRound(spec) {
     reducedMotion: store.get().reducedMotion,
   });
   r.bots = botPlayers.map(p => new Bot(game, p.id, p.skill, {
+    trait: PERSONAS[p.name]?.trait,
     onFocus: (pid, nodeId, kind) => r.board.setCursor(pid, nodeId, kind),
   }));
 
@@ -469,9 +589,10 @@ function loop(t) {
     for (const b of r.bots) b.update(now);
   }
   r.board.frame(dt);
+  renderCombo();
   // Time is a thin progress bar, not a clock to read.
   const rem = g.status === 'ready' ? g.timeLimitMs : g.remaining;
-  const frac = rem / g.timeLimitMs;
+  const frac = Math.min(1, rem / (r.spec.kind === 'run' ? RUN.maxMs : g.timeLimitMs));
   const bar = $('#timebar');
   bar.style.setProperty('--left', frac.toFixed(4));
   const sec = Math.ceil(rem / 1000);
@@ -506,11 +627,12 @@ function bindGameEvents(r) {
     if (node.wasSeed) r.board.seedConsumed(node.word);
     const parent = g.node(node.parentId);
     const isYou = player.id === 'you';
-    if (isYou) sfx.place(g.warmth(node.word) / g.len); else sfx.other();
+    if (isYou) { sfx.place(g.warmth(node.word) / g.len); haptic('light'); } else sfx.other();
     const warm = g.showWarmth() ? ` <span class="pips-txt">${'●'.repeat(g.warmth(node.word))}${'○'.repeat(g.len - g.warmth(node.word))}</span>` : '';
     const steal = g.mode === 'race' && parent.owner && parent.owner !== player.id ? ` <em>built on ${esc(g.player(parent.owner).name)}'s branch!</em>` : '';
     feed(`${name(player)} ${up(parent.word)} → <b class="w">${up(node.word)}</b>${node.leap ? ' <em>⤴ leap</em>' : ''}${warm}${steal}`, player.color, null, node.id);
     if (!isYou) ticker(`${name(player)} ${up(parent.word)} → <b>${up(node.word)}</b>${steal ? ' <em>(stole a branch)</em>' : ''}`, player.color);
+    if (!isYou && parent.owner === 'you') taunt(player, 'steal', 0.7);
     // Urgency: call out a word that is one step from the Crown (once per word).
     if (g.status === 'playing' && g.targetDist.get(node.word) === 1 && !r.warned.has(node.id)) {
       r.warned.add(node.id);
@@ -532,6 +654,7 @@ function bindGameEvents(r) {
     sfx.prune();
     if (r.selected === node.id) select(node.parentId);
     feed(`${name(by)} ✂ pruned ${victim ? `${esc(victim.name)}'s ` : ''}<s>${up(node.word)}</s>`, by.color, '✂');
+    if (by.id === 'you' && victim?.isBot) taunt(victim, 'hit');
     ticker(`✂ ${name(by)} pruned ${victim?.id === 'you' ? 'your' : victim ? esc(victim.name) + "'s" : ''} <s>${up(node.word)}</s>`, by.color, victim?.id === 'you' ? 'hot' : '');
     renderPlayers(); updateInput();
   });
@@ -560,12 +683,46 @@ function bindGameEvents(r) {
     if (p.type === 'leap' && p.playerId !== 'you') feed(`${name(g.player(p.playerId))} used a 2-Letter Leap`, g.player(p.playerId).color, '⤴');
     renderPowers(); updateInput();
   });
+  g.on('score', ({ player, node, points, combo, bridge, fruit }) => {
+    const isYou = player.id === 'you';
+    const label = `${isYou ? '' : player.name + ' '}+${points}${combo > 1 ? ` ×${combo}` : ''}`;
+    r.board.scoreFx(node, label, player.color, isYou && (combo >= 3 || bridge));
+    if (isYou && combo > 1) sfx.combo(combo);
+    if (bridge) {
+      if (!isYou) taunt(player, 'bridge', 0.35);
+      r.board.bridgeFx(node);
+      sfx.bridge();
+      if (isYou) haptic('medium');
+      ticker(`🌉 ${isYou ? 'You' : name(player)} built a <b>BRIDGE</b> — the tree is ${g.frontier} step${g.frontier === 1 ? '' : 's'} from the Crown`, '#ffd76a');
+    }
+    if (fruit) {
+      r.board.clearFruit(node.parentId, true);
+      sfx.fruit();
+      if (isYou) { haptic('medium'); ticker(`${FRUIT[fruit].icon} You picked the fruit: <b>${FRUIT[fruit].label}</b>`, '#9be15d'); }
+      else ticker(`${FRUIT[fruit].icon} ${name(player)} grabbed the fruit (${FRUIT[fruit].label})`, player.color);
+    }
+    renderScore();
+  });
+  g.on('fruit', ({ node, fruit }) => {
+    r.board.setFruit(node.id, FRUIT[fruit.type].icon);
+    ticker(`${FRUIT[fruit.type].icon} Fruit ripened on <b>${up(node.word)}</b> — build from it first!`, '#9be15d');
+  });
+  g.on('fruit-gone', ({ nodeId }) => r.board.clearFruit(nodeId));
+  g.on('tension', ({ dist }) => {
+    r.board.setTension(dist);
+    if (dist === 1) { sfx.heartbeat(); haptic('heavy'); }
+  });
   g.on('win', ({ player, path }) => {
+    r.board.setTension(-1);
+    if (player.isBot) taunt(player, 'win');
+    haptic(player.id === 'you' || g.mode !== 'race' ? 'success' : 'warn');
     r.board.showWin(path);
     feed(`${name(player)} reached the Crown in ${path.length - 1} steps!`, '#ffd76a', '♛');
     finishRound();
   });
   g.on('timeout', ({ winner }) => {
+    r.board.setTension(-1);
+    haptic('warn');
     if (g.winPath) r.board.showWin(g.winPath, { timeout: true });
     else r.board.showWin([], { timeout: true });
     feed(winner ? `Time! ${esc(winner.name)}'s branch got closest.` : 'Time is up.', '#ff6b6b', '⏱');
@@ -606,22 +763,48 @@ function renderPlayers() {
   const r = round; if (!r) return;
   const g = r.game;
   const ranked = [...g.players];
-  if (g.mode === 'race') ranked.sort((a, b) => b.bestWarmth - a.bestWarmth || b.placed - a.placed);
+  ranked.sort((a, b) => b.score - a.score || b.placed - a.placed);
   $('#players').innerHTML = ranked.map(p => `
     <li style="--c:${p.color}" class="${p.id === 'you' ? 'you' : ''}">
       <i class="av">${p.id === 'you' ? '★' : esc(p.name[0])}</i>
       <span class="pn">${esc(p.name)}${p.isBot ? `<small>${BOT_SKILL[p.skill]?.label || 'bot'}</small>` : '<small>you</small>'}</span>
-      <span class="ps"><b>${p.placed}</b> words${g.showWarmth() ? `<span class="pips-txt" title="Best warmth">${'●'.repeat(p.bestWarmth)}${'○'.repeat(g.len - p.bestWarmth)}</span>` : ''}</span>
+      <span class="ps"><b>${p.score}</b> pts · ${p.placed} words${g.showWarmth() ? `<span class="pips-txt" title="Best warmth">${'●'.repeat(p.bestWarmth)}${'○'.repeat(g.len - p.bestWarmth)}</span>` : ''}</span>
     </li>`).join('');
   // Compact avatar strip in the header (phones): who's playing and how many words each.
   $('.puzzle-title').classList.toggle('multi', g.players.length > 1);
-  $('#hud-players').innerHTML = g.players.length > 1 ? ranked.map(p =>
-    `<span class="hp" style="--c:${p.color}" title="${esc(p.name)}"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i><b>${p.placed}</b></span>`).join('') : '';
+  // Phones have room for ~5 chips: the top 4 plus you.
+  const strip = ranked.slice(0, 4);
+  if (!strip.some(p => p.id === 'you')) strip.push(g.player('you'));
+  $('#hud-players').innerHTML = g.players.length > 1 ? strip.map(p =>
+    `<span class="hp" style="--c:${p.color}" title="${esc(p.name)}: ${p.score} points"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i><b>${p.score}</b></span>`).join('') : '';
+  renderScore();
 }
 $('#side-toggle').addEventListener('click', () => {
   $('#side').classList.toggle('collapsed');
   if (round?.board.autoFit) setTimeout(() => round?.board.fit(), 260);
 });
+
+// ---------- score & combo HUD ----------
+function renderScore() {
+  const r = round; if (!r) return;
+  const me = r.game.player('you');
+  const el = $('#score-val');
+  const v = String((r.run?.score || 0) + me.score);
+  if (el.textContent !== v) { el.textContent = v; $('#hud-score').classList.remove('bump'); void el.offsetWidth; $('#hud-score').classList.add('bump'); }
+}
+/** Combo meter: shows ×N and drains over COMBO_MS — place another word before it empties. */
+function renderCombo() {
+  const r = round; if (!r) return;
+  const me = r.game.player('you');
+  const left = 1 - (r.game.now() - me.lastPlaceAt) / COMBO_MS;
+  const on = me.combo >= 2 && left > 0 && r.game.status === 'playing';
+  const el = $('#combo');
+  if (el.hidden === on) el.hidden = !on;
+  if (!on) return;
+  $('#combo-x').textContent = `×${me.combo}`;
+  $('#combo-bar').style.transform = `scaleX(${left.toFixed(3)})`;
+  el.dataset.level = Math.min(me.combo, 5);
+}
 
 // ---------- selection & input ----------
 // You always build from a selected word (the Root at first, then the word you last placed).
@@ -652,6 +835,7 @@ function buildTiles() {
 $('#tiles').addEventListener('click', (e) => {
   const t = e.target.closest('.tile'); if (!t || !round) return;
   const i = Number(t.dataset.i);
+  if (round.game.lockPos === i) { status(`🔒 The ${up(round.game.root[i])} is locked this round — change another letter.`, 'bad'); shake(); return; }
   round.typed = '';
   round.swapPos = round.swapPos === i ? null : i;
   updateInput();
@@ -753,6 +937,7 @@ function updateInput() {
       t.textContent = base ? base.word[i].toUpperCase() : '';
       t.classList.add('base');
       if (swapping && i === r.swapPos) t.classList.add('pick');
+      if (g.lockPos === i) t.classList.add('locked');
     }
   });
   // Show which letter is in the slot being changed.
@@ -865,12 +1050,13 @@ function renderPowers() {
     return `<button class="power ${active ? 'active' : ''}" data-power="${k}" ${disabled ? 'disabled' : ''} title="${esc(POWER_INFO[k].name + ' — ' + POWER_INFO[k].desc)}">
       <span class="p-ico">${POWER_ICON[k]}</span><span class="p-name">${POWER_INFO[k].name}</span><span class="p-n">${n > 0 ? n : ''}</span><kbd>${POWER_ORDER.indexOf(k) + 1}</kbd></button>`;
   }).join('');
+  const skip = r.spec.kind === 'run' ? `<button class="power skip" data-power="skip" ${g.status !== 'playing' ? 'disabled' : ''} title="Skip this tree (−${RUN.skipCostMs / 1000}s)"><span class="p-ico">⏭</span><span class="p-name">Skip</span><span class="p-n">−${RUN.skipCostMs / 1000}s</span></button>` : '';
   const el = $('#powers');
-  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  if (el.dataset.html !== html + skip) { el.innerHTML = html + skip; el.dataset.html = html + skip; }
 }
 $('#powers').addEventListener('click', (e) => {
   const b = e.target.closest('[data-power]');
-  if (b && !b.disabled) usePower(b.dataset.power);
+  if (b && !b.disabled) { if (b.dataset.power === 'skip') skipRunPuzzle(); else usePower(b.dataset.power); }
 });
 
 function usePower(type) {
@@ -955,6 +1141,7 @@ function finishRound() {
   setTargeting(null);
   select(null);
   updateInput();
+  if (r.spec.kind === 'run') { runRoundEnd(r); return; }
   const g = r.game;
   const spec = r.spec;
   const won = g.status === 'won';
@@ -965,6 +1152,29 @@ function finishRound() {
   s.stats.played++; if (youWon) s.stats.won++; s.stats.words += g.player('you').placed;
   store.save();
   (youWon ? sfx.win : sfx.lose)();
+
+  // Score + personal best for this kind of round.
+  const me = g.player('you');
+  const bestKey = spec.kind === 'campaign' ? `lvl:${spec.id}` : `${spec.kind}:${spec.difficulty}:${spec.mode}`;
+  s.best ||= {};
+  const prevBest = s.best[bestKey] || 0;
+  const newBest = me.score > prevBest && me.score > 0;
+  if (newBest) { s.best[bestKey] = me.score; store.save(); }
+  const scoreHtml = `<div class="score-line ${newBest ? 'best' : ''}">
+      <div class="sc-main"><b>${me.score}</b><small>points${newBest ? ' · <span class="gold">NEW BEST!</span>' : prevBest ? ` · best ${prevBest}` : ''}</small></div>
+      <div class="sc-bits"><span>🔥 Best combo ×${me.bestCombo || 0}</span><span>🌉 ${me.bridges} bridge${me.bridges === 1 ? '' : 's'}</span>${me.fruits ? `<span>🍎 ${me.fruits} fruit</span>` : ''}${me.steals ? `<span>🦊 ${me.steals} steal${me.steals === 1 ? '' : 's'}</span>` : ''}</div>
+    </div>`;
+  // Near-miss: the strongest "one more round" pull is seeing how close you were.
+  let missHtml = '';
+  if (!youWon) {
+    const nm = g.nearMiss();
+    if (nm && nm.path) {
+      const secs = Math.round(nm.openFor / 1000);
+      missHtml = nm.d === 1
+        ? `<div class="near-miss">😮 <b>So close!</b> <b>${up(nm.node.word)}</b> was one letter from <b>${up(g.target)}</b> for ${secs}s.</div>`
+        : `<div class="near-miss">The tree got within <b>${nm.d} steps</b>. From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}</div>`;
+    }
+  }
 
   let stars = 0, starList = '';
   if (spec.kind === 'campaign') {
@@ -1018,6 +1228,7 @@ function finishRound() {
       <h2>${duelOver ? duelTitle : title}</h2>
       ${duelOver ? `<p class="muted">${title}</p>` : ''}
       ${starList}${duelHtml}
+      ${scoreHtml}${missHtml}
       <div class="res-stats">
         <div><b>${won ? steps : '—'}</b><small>path steps${won && g.winPath.some(n => n.leap) ? ' (with Leap)' : ''}</small></div>
         <div><b>${g.par}</b><small>par</small></div>
@@ -1040,6 +1251,7 @@ function finishRound() {
       </div>
     </div>`, { dismissable: false });
     $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); show(spec.kind === 'campaign' ? 'campaign' : 'home'); };
+    autoAdvance($('#r-duel') || $('#r-new') || $('#r-next'));
     if ($('#r-retry')) $('#r-retry').onclick = () => { closeModal(); startRound(spec); };
     if ($('#r-duel')) $('#r-duel').onclick = () => { closeModal(); duelOver ? startDuel() : startDuel(spec.series); };
     $('#r-view').onclick = () => { closeModal(); showReviewBar(); };
@@ -1051,6 +1263,25 @@ function finishRound() {
     };
   };
   setTimeout(r.showResults, won ? 1400 : 900);
+}
+
+/**
+ * "One more round": the main results button fills up and fires by itself after a few seconds.
+ * Any tap or key on the results card cancels it, so it never hijacks a player who is reading.
+ */
+function autoAdvance(btn, ms = 6000) {
+  if (!btn) return;
+  btn.classList.add('auto');
+  btn.style.setProperty('--auto-ms', `${ms}ms`);
+  const timer = setTimeout(() => { if (document.body.contains(btn)) btn.click(); }, ms);
+  const cancel = (e) => {
+    if (e?.target === btn) return;
+    clearTimeout(timer); btn.classList.remove('auto');
+    $('#modal').removeEventListener('pointerdown', cancel, true);
+    document.removeEventListener('keydown', cancel, true);
+  };
+  $('#modal').addEventListener('pointerdown', cancel, true);
+  document.addEventListener('keydown', cancel, true);
 }
 
 function showReviewBar() {
@@ -1085,6 +1316,14 @@ if (CapApp) {
 // ======================================================================
 // Boot
 // ======================================================================
+// Read-only hook for automated tests and marketing capture (screenshots / trailer recording).
+window.__wt = {
+  get round() { return round; },
+  get parPath() { return round?.game.parPath; },
+  startRound: (spec) => startRound(spec),
+  letter: (c) => letter(c),
+};
+
 applyMotion();
 show('home');
 // Deep links: #daily, #quick, #campaign, #howto

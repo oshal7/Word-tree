@@ -11,11 +11,35 @@ export const BOT_SKILL = {
 
 export const BOT_NAMES = ['Mira', 'Juno', 'Ravi', 'Kai', 'Odile', 'Bram', 'Suki', 'Tomas', 'Lena', 'Pip', 'Ines', 'Arlo'];
 
+/**
+ * Personalities: a small play-style quirk + a few lines they say in the ticker (races & duels).
+ * Characters are remembered far more than difficulty numbers.
+ */
+export const PERSONAS = {
+  Mira:  { trait: 'friendly', tag: 'the Gardener', lines: { steal: ['Sharing is caring 🌱', 'Hope you don\'t mind!'], bridge: ['Ooh, getting warm!'], win: ['Good game! 🌸'], hit: ['Oops — my poor word!'] } },
+  Juno:  { trait: 'thief', tag: 'the Branch Thief', lines: { steal: ['Thanks for the branch! 😏', 'Mine now.', 'You grew it, I\'ll finish it.'], bridge: ['Too easy.'], win: ['Stolen fair and square 🦊'], hit: ['Hey! I stole that first!'] } },
+  Ravi:  { trait: 'fast', tag: 'the Speedster', lines: { steal: ['Faster than you! ⚡'], bridge: ['Zoom zoom.'], win: ['Too quick for you ⚡'], hit: ['Rude!'] } },
+  Kai:   { trait: 'explorer', tag: 'the Explorer', lines: { steal: ['Just exploring…'], bridge: ['Found a shortcut!'], win: ['Adventure complete 🧭'], hit: ['I liked that word.'] } },
+  Odile: { trait: 'pruner', tag: 'the Pruner', lines: { steal: ['Snip snip.'], bridge: ['Closing in.'], win: ['Pruned to perfection ✂️'], hit: ['How dare you.'] } },
+  Pip:   { trait: 'sleepy', tag: 'the Sleepy One', lines: { steal: ['Oh, was that yours? 😴'], bridge: ['Huh, that worked?'], win: ['Wait… I won? 😴'], hit: ['zzz… hey!'] } },
+};
+
+const TRAIT = {
+  fast:     { think: 0.8 },
+  sleepy:   { think: 1.35, greed: 0.8 },
+  explorer: { greed: 0.6 },
+  thief:    { steal: true },
+  pruner:   { prune: 0.9 },
+};
+
 export class Bot {
-  constructor(game, playerId, skill = 'rookie', { onFocus } = {}) {
+  constructor(game, playerId, skill = 'rookie', { onFocus, trait } = {}) {
     this.game = game;
     this.id = playerId;
-    this.skill = BOT_SKILL[skill] || BOT_SKILL.rookie;
+    const base = BOT_SKILL[skill] || BOT_SKILL.rookie;
+    this.trait = TRAIT[trait] || {};
+    const k = this.trait.think || 1;
+    this.skill = { ...base, think: [base.think[0] * k, base.think[1] * k], greed: base.greed * (this.trait.greed || 1) };
     this.onFocus = onFocus || (() => {});
     this.plan = null;
     this.nextAt = 0;
@@ -71,7 +95,7 @@ export class Bot {
 
     if (g.mode === 'race') {
       // Defensive / aggressive powers.
-      if (me.powers.prune > 0 && g.rng() < 0.5) {
+      if (me.powers.prune > 0 && g.rng() < (this.trait.prune || 0.5)) {
         const threat = [...g.nodes.values()].find(n => n.owner && n.owner !== this.id && !n.children.length &&
           !n.lockedUntil && this.dist(n.word) <= 2);
         if (threat) return { kind: 'prune', nodeId: threat.id };
@@ -86,7 +110,9 @@ export class Bot {
     // Bots only play words from the round's word level (Simple / Everyday / Advanced), preferring
     // the most basic words on Simple. Only if no word on the tree has such a move do they reach
     // for everyday words, so they never get stuck.
-    const open = (n, within) => g.dict.neighbors(n.word, { within }).filter(w => !g.words.has(w));
+    // Respect the "locked letter" twist: never change the locked position.
+    const lockOk = (w) => g.lockPos == null || w[g.lockPos] === g.root[g.lockPos];
+    const open = (n, within) => g.dict.neighbors(n.word, { within }).filter(w => !g.words.has(w) && lockOk(w));
     const score = (fallback) => nodes.map(n => {
       let moves = fallback ? open(n, g.dict.smart) : g.preferred ? open(n, g.preferred) : [];
       if (!moves.length && !fallback) moves = open(n, g.vocab);
@@ -125,6 +151,8 @@ export class Bot {
 
   ownBias(n) {
     if (this.game.mode !== 'race') return 0;
+    // Thieves prefer building on other players' words.
+    if (this.trait.steal) return n.owner && n.owner !== this.id ? 1.5 : 0;
     return n.owner === this.id ? 1 : 0;
   }
 }

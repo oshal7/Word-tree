@@ -212,3 +212,54 @@ export function dailyPuzzle(key = todayKey(), vocab = 'everyday') {
   const number = Math.floor((Date.UTC(y, m - 1, d) - epoch) / 86400000) + 1;
   return { key, number, root, target, difficulty, vocab };
 }
+
+// ---------- weekly twist ----------
+export const TWISTS = {
+  blitz: { icon: '⚡', name: 'Blitz', desc: '60 seconds. Every word scores double.' },
+  fog:   { icon: '🌫', name: 'Fog', desc: 'Words fade from view after 6 seconds. Remember your tree!' },
+  lock:  { icon: '🔒', name: 'Locked Letter', desc: 'One letter can never change this round.' },
+};
+
+export function weekKey(date = new Date()) {
+  // ISO-ish week number: same twist + puzzle for everyone, Monday to Sunday.
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return { key: `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`, week };
+}
+
+/** A puzzle where root and crown share a letter, solvable without ever changing it. */
+export function generateLockPuzzle(rng = Math.random, vocab = 'everyday') {
+  const d = getDict(4);
+  const set = d.vocab(vocab);
+  const pool = [...(vocab === 'simple' ? d.basic : d.core)];
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const a = pool[Math.floor(rng() * pool.length)];
+    const pos = Math.floor(rng() * 4);
+    const within = new Set([...set].filter(w => w[pos] === a[pos]));
+    const dist = d.distancesFrom(a, { within });
+    const options = pool.filter(w => w[pos] === a[pos] && (dist.get(w) ?? 0) >= 3 && dist.get(w) <= 6);
+    if (options.length) return { root: a, target: options[Math.floor(rng() * options.length)], lockPos: pos };
+  }
+  return { root: 'cold', target: 'cord', lockPos: 0 };
+}
+
+export function weeklyTwist(date = new Date(), vocab = 'everyday') {
+  const { key, week } = weekKey(date);
+  const order = ['fog', 'blitz', 'lock'];
+  const twist = order[week % order.length];
+  const rng = mulberry32(hashString('word-tree:twist:' + key + ':' + vocab));
+  const p = twist === 'lock' ? generateLockPuzzle(rng, vocab) : generatePuzzle(twist === 'blitz' ? 'easy' : 'medium', rng, vocab);
+  return { key, twist, ...TWISTS[twist], ...p, time: twist === 'blitz' ? 60 : 180, difficulty: twist === 'blitz' ? 'easy' : 'medium' };
+}
+
+// ---------- forest run ----------
+export const RUN = { startMs: 75000, maxMs: 150000, crownBonusMs: 20000, underParBonusMs: 5000, skipCostMs: 15000 };
+/** Difficulty ramp for the endless Forest Run. */
+export function runDifficulty(i) {
+  if (i < 3) return 'easy';
+  if (i < 7) return 'medium';
+  return i % 3 === 2 ? 'hard' : 'medium';
+}

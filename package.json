@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@capacitor/app": "7.1.2",
-    "@capacitor/core": "7.6.11"
+    "@capacitor/core": "7.6.11",
+    "@capacitor/haptics": "7.0.5"
   }
 }

@@ -18,6 +18,23 @@ export const POWER_INFO = {
 
 export const FREEZE_MS = 10000;
 
+// ---- Scoring -------------------------------------------------------------
+// Every word scores, so even a lost race leaves a score to beat:
+//   10 per word · +5 per letter that newly matches the Crown · +25 BRIDGE (the tree's
+//   closest branch gets a step nearer the Crown) · +5 for building on a rival's branch ·
+//   +100 for the Crown. Words placed within COMBO_MS of your previous word build a combo
+//   that multiplies the points (×2 … ×5).
+export const COMBO_MS = 4000;
+export const SCORE = { word: 10, warm: 5, bridge: 25, steal: 5, crown: 100, maxCombo: 5 };
+
+// Fruit ripens on random words now and then; whoever builds from that word first collects it.
+export const FRUIT = {
+  points: { icon: '🍎', label: '+50 points' },
+  hint: { icon: '🍐', label: '+1 Hint' },
+  time: { icon: '🍊', label: '+10 seconds' },
+};
+const FRUIT_LIFE_MS = 15000;
+
 class Emitter {
   constructor() { this.handlers = new Map(); }
   on(type, fn) {
@@ -57,7 +74,7 @@ export class Game extends Emitter {
     this.timeLimitMs = config.timeLimitMs ?? 180000;
 
     this.players = config.players.map(p => ({
-      placed: 0, bestWarmth: 0, ...p,
+      placed: 0, bestWarmth: 0, score: 0, combo: 0, bestCombo: 0, lastPlaceAt: -1e9, bridges: 0, steals: 0, fruits: 0, ...p,
       powers: { hint: 0, leap: 0, seed: 0, prune: 0, freeze: 0, ...(p.powers || {}) },
       leapArmed: false,
     }));
@@ -88,8 +105,15 @@ export class Game extends Emitter {
     this.targetDist = this.dict.distancesFrom(target); // true distances, used to judge closeness
     this.levelDist = this.dict.distancesFrom(target, { within: this.vocab }); // distances using word-level words only
 
+    // Weekly twists: 'blitz' (short & double points), 'fog' (UI hides old words), 'lock' (one letter can't change).
+    this.twist = config.twist || null;
+    this.lockPos = this.twist === 'lock' ? (config.lockPos ?? null) : null;
+    this.fruitOn = config.fruit !== false;
+    this.fruits = new Map(); // nodeId -> {type, until}
+
     const rootNode = this._makeNode(root, null, null);
     rootNode.isRoot = true;
+    this.bestDist = this.targetDist.get(root) ?? 99; // the tree's closest approach to the Crown
   }
 
   // ---------- lifecycle ----------
@@ -98,6 +122,7 @@ export class Game extends Emitter {
     this.startedAt = this.now();
     this.lastGrowthAt = this.startedAt;
     this.stallGranted = false;
+    this.nextFruitAt = this.startedAt + 6000 + this.rng() * 6000;
     this.emit('start', {});
   }
   get elapsed() {
@@ -123,7 +148,48 @@ export class Game extends Emitter {
       for (const p of this.players) if (!p.isBot) p.powers.leap += 1;
       this.emit('power', { type: 'leap-unlocked', text: 'The tree is stalling — a free 2-Letter Leap has sprouted!' });
     }
+    this._tickFruit(t);
     if (this.timeLimitMs && this.elapsed >= this.timeLimitMs) this._timeout();
+  }
+
+  _tickFruit(t) {
+    if (!this.fruitOn) return;
+    for (const [id, f] of this.fruits) {
+      if (f.until <= t || !this.nodes.has(id)) { this.fruits.delete(id); this.emit('fruit-gone', { nodeId: id }); }
+    }
+    if (t < this.nextFruitAt) return;
+    this.nextFruitAt = t + 9000 + this.rng() * 8000;
+    if (this.fruits.size >= 2) return;
+    const spots = [...this.nodes.values()].filter(n => !n.isTarget && !this.fruits.has(n.id) && this.openMoves(n.word).length >= 2);
+    if (!spots.length) return;
+    const node = spots[Math.floor(this.rng() * spots.length)];
+    const types = this.mode === 'race' ? ['points', 'points', 'hint'] : ['points', 'hint', 'time', 'time'];
+    const type = types[Math.floor(this.rng() * types.length)];
+    const fruit = { type, until: t + FRUIT_LIFE_MS };
+    this.fruits.set(node.id, fruit);
+    this.emit('fruit', { node, fruit });
+  }
+
+  /** The tree's closest branch, in steps to the Crown (0 once won). */
+  get frontier() { return this.status === 'won' ? 0 : this.bestDist; }
+
+  /**
+   * Near-miss report for the results screen: the open word that was one letter from the
+   * Crown for the longest time (or the closest branch if none got that far).
+   */
+  nearMiss() {
+    const end = this.endedAt ?? this.now();
+    let best = null;
+    for (const n of this.nodes.values()) {
+      if (n.isTarget) continue;
+      const d = this.targetDist.get(n.word) ?? 99;
+      const openFor = end - n.createdAt;
+      if (!best || d < best.d || (d === best.d && openFor > best.openFor)) best = { node: n, d, openFor };
+    }
+    if (!best) return null;
+    const path = this.dict.shortestPath(best.node.word, this.target, { within: this.vocab })
+      || this.dict.shortestPath(best.node.word, this.target);
+    return { ...best, path };
   }
 
   _timeout() {
@@ -194,6 +260,9 @@ export class Game extends Emitter {
     if (word.length !== this.len) return { ok: false, reason: `Words must be ${this.len} letters.` };
     if (!/^[a-z]+$/.test(word)) return { ok: false, reason: 'Letters only, please.' };
     if (this.words.has(word)) return { ok: false, reason: `${word.toUpperCase()} is already on the tree.` };
+    if (this.lockPos != null && word[this.lockPos] !== this.root[this.lockPos]) {
+      return { ok: false, reason: `The ${this.root[this.lockPos].toUpperCase()} in position ${this.lockPos + 1} is locked this round.` };
+    }
     if (!this.dict.isWord(word)) return { ok: false, reason: `${word.toUpperCase()} isn't in our dictionary.` };
     let parent = parentId ? this.nodes.get(parentId) : null;
     if (parent) {
@@ -241,6 +310,7 @@ export class Game extends Emitter {
     if (res.leapUsed) { p.powers.leap -= 1; p.leapArmed = false; this.emit('power', { type: 'leap', playerId }); }
     const node = this._makeNode(res.word, res.parent.id, playerId);
     node.leap = res.leapUsed;
+    const scored = this._score(p, node, res.parent);
     p.placed++;
     p.bestWarmth = Math.max(p.bestWarmth, this.warmth(node.word));
     this.lastGrowthAt = this.now();
@@ -248,6 +318,8 @@ export class Game extends Emitter {
     const seedIdx = this.seeds.findIndex(s => s.word === node.word);
     if (seedIdx >= 0) { this.seeds.splice(seedIdx, 1); node.wasSeed = true; }
     this.emit('add', { node, player: p });
+    this.emit('score', scored);
+    if (scored.bridge) this.emit('tension', { dist: this.bestDist });
     if (node.word === this.target) {
       node.isTarget = true;
       this.status = 'won';
@@ -257,6 +329,42 @@ export class Game extends Emitter {
       this.emit('win', { player: p, path: this.winPath });
     }
     return { ok: true, node };
+  }
+
+  _score(p, node, parent) {
+    const t = this.now();
+    const parts = [];
+    let pts = SCORE.word;
+    parts.push(['word', SCORE.word]);
+    const gain = this.warmth(node.word) - this.warmth(parent.word);
+    if (gain > 0) { pts += gain * SCORE.warm; parts.push(['warmer', gain * SCORE.warm]); }
+    const d = this.targetDist.get(node.word) ?? 99;
+    let bridge = false;
+    if (d < this.bestDist && node.word !== this.target) {
+      bridge = true; this.bestDist = d; p.bridges++;
+      pts += SCORE.bridge; parts.push(['bridge', SCORE.bridge]);
+    }
+    if (node.word === this.target) { this.bestDist = 0; pts += SCORE.crown; parts.push(['crown', SCORE.crown]); }
+    if (this.mode === 'race' && parent.owner && parent.owner !== p.id) { p.steals++; pts += SCORE.steal; parts.push(['steal', SCORE.steal]); }
+    // Fruit on the parent word goes to whoever builds from it first.
+    let fruit = null;
+    const f = this.fruits.get(parent.id);
+    if (f) {
+      fruit = f.type;
+      this.fruits.delete(parent.id);
+      p.fruits++;
+      if (f.type === 'points') { pts += 50; parts.push(['fruit', 50]); }
+      if (f.type === 'hint') p.powers.hint += 1;
+      if (f.type === 'time' && this.timeLimitMs) this.timeLimitMs += 10000;
+    }
+    p.combo = t - p.lastPlaceAt <= COMBO_MS ? Math.min(SCORE.maxCombo, p.combo + 1) : 1;
+    p.bestCombo = Math.max(p.bestCombo, p.combo);
+    p.lastPlaceAt = t;
+    let mult = p.combo;
+    if (this.twist === 'blitz') mult *= 2;
+    const points = pts * mult;
+    p.score += points;
+    return { player: p, node, points, base: pts, combo: p.combo, mult, parts, bridge, fruit };
   }
 
   armLeap(playerId, on = true) {

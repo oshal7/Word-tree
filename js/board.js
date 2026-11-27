@@ -30,6 +30,7 @@ export class Board {
     this.onBackgroundClick = onBackgroundClick || (() => {});
     this.getInsets = getInsets || (() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
     this.reducedMotion = !!reducedMotion;
+    this.fog = game.twist === 'fog';
     this.nodeW = game.len * TILE + 14;
 
     svg.innerHTML = '';
@@ -119,6 +120,8 @@ export class Board {
       v.g.classList.toggle('selected', this.selected === id);
       v.g.classList.toggle('cand', this.candidates.has(id));
       v.g.classList.toggle('hint', this.hinted === id);
+      // Fog twist: words older than 6s fade out (Root, your selection and the win path stay visible).
+      if (this.fog) v.g.classList.toggle('fogged', g.status === 'playing' && !n.isRoot && this.selected !== id && t - n.createdAt > 6000);
     }
   }
   setSelected(id) { this.selected = id; this.refreshStates(); }
@@ -135,6 +138,49 @@ export class Board {
     if (!v) return;
     v.g.classList.remove('shake'); void v.g.getBBox(); v.g.classList.add('shake');
   }
+  /** Floating score popup over a word ("+30 ×2"). */
+  scoreFx(node, text, color, big = false) {
+    const v = this.views.get(node.id);
+    if (!v || this.reducedMotion) return;
+    const t = el('text', { x: v.tx, y: v.ty - CARD_H / 2 - (big ? 34 : 24), class: 'score-pop' + (big ? ' big' : '') }, this.gFx);
+    t.style.fill = color;
+    t.textContent = text;
+    setTimeout(() => t.remove(), 1500);
+  }
+  /** BRIDGE! — the tree just got a step closer to the Crown. */
+  bridgeFx(node) {
+    const v = this.views.get(node.id);
+    if (!v) return;
+    const g = el('g', { class: 'bridge-fx', transform: `translate(${v.tx} ${v.ty})` }, this.gFx);
+    el('circle', { r: this.nodeW * 0.6, class: 'burst' }, g);
+    const t = el('text', { y: -CARD_H - 8, class: 'bridge-text' }, g);
+    t.textContent = 'BRIDGE!';
+    setTimeout(() => g.remove(), 1400);
+  }
+  /** Fruit ripening on a word: the first player to build from it collects it. */
+  setFruit(nodeId, icon) {
+    const v = this.views.get(nodeId);
+    if (!v) return;
+    v.fruit?.remove();
+    const g = el('g', { class: 'fruit', transform: `translate(${this.nodeW / 2 - 2} ${-CARD_H / 2 - 4})` }, v.g);
+    el('circle', { r: 13, class: 'fruit-bg' }, g);
+    const t = el('text', { y: 5.5, class: 'fruit-ico' }, g);
+    t.textContent = icon;
+    v.fruit = g;
+  }
+  clearFruit(nodeId, collected = false) {
+    const v = this.views.get(nodeId);
+    if (!v?.fruit) return;
+    const f = v.fruit; v.fruit = null;
+    f.classList.add(collected ? 'collected' : 'gone');
+    setTimeout(() => f.remove(), 500);
+  }
+  /** 2 / 1 / 0 steps from the Crown → the Crown glows harder. */
+  setTension(dist) {
+    this.svg.classList.toggle('tension-2', dist === 2);
+    this.svg.classList.toggle('tension-1', dist === 1);
+  }
+
   lockFx(node) {
     const v = this.views.get(node.id);
     if (v) this._floatText(v.x, v.y - CARD_H, '❄ frozen 10s', '#7cc8ff');
@@ -477,11 +523,7 @@ export class Board {
       const pv = this.views.get(parent.id);
       if (pv) { view.x = pv.x; view.y = pv.y; } // grow out of the parent
     }
-    if (animate && n.owner) {
-      this.relayout();
-      const name = this.nameOf(n.owner);
-      setTimeout(() => this._floatText(view.tx, view.ty - CARD_H / 2 - 18, `+ ${name}`, color), 120);
-    }
+    if (animate && n.owner) this.relayout(); // the score pop ("Ravi +20") names the player
   }
 
   _letters(g, word, changed) {
