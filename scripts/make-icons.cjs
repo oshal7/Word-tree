@@ -19,7 +19,8 @@ const mark = (s) => `
     <circle cx="-170" cy="20" r="72" fill="#5ee6a8"/>
     <circle cx="170" cy="20" r="72" fill="#ff8fab"/>
     <circle cx="0" cy="-250" r="96" fill="#ffd76a"/>
-    <path d="M-58 -262 l22 -54 l36 38 l36 -38 l22 54 z" fill="#8a5a00" opacity=".55"/>
+    <path d="M-52 -222 L-60 -292 L-26 -258 L0 -304 L26 -258 L60 -292 L52 -222 Z" fill="#8a5a00" opacity=".6" stroke-linejoin="round"/>
+    <circle cx="-60" cy="-296" r="9" fill="#8a5a00" opacity=".6"/><circle cx="0" cy="-308" r="9" fill="#8a5a00" opacity=".6"/><circle cx="60" cy="-296" r="9" fill="#8a5a00" opacity=".6"/>
   </g>`;
 
 const bg = (s) => `<radialGradient id="g" cx="50%" cy="60%" r="70%"><stop offset="0" stop-color="#1d4a3c"/><stop offset="1" stop-color="#0d1f1b"/></radialGradient>

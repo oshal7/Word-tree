@@ -409,7 +409,8 @@ export class Board {
     // Strong stickiness: the tree only flips orientation when the other is clearly better.
     if (this.horiz === undefined) this.horiz = vh > vw * 1.15;
     let best = null;
-    for (const horiz of [false, true]) {
+    // forceOrient: 'v' | 'h' pins the orientation (used for marketing captures).
+    for (const horiz of this.forceOrient ? [this.forceOrient === 'h'] : [false, true]) {
       for (const rows of horiz ? [1] : [1, 2, 3, 4, 5, 6, 8]) {
         const L = this._layout(rows, horiz);
         const bw = L.maxX - L.minX + W + (horiz ? L.DSTEP * 1.3 : 40);

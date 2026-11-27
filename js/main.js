@@ -571,7 +571,8 @@ function boardInsets() {
   // The ticker sits just under the header; keep one ticker line clear of the tree.
   $('#ticker').style.top = `${hudBottom + 2}px`;
   const top = hudBottom + ($('#side').classList.contains('collapsed') ? 34 : 6);
-  const bottom = scr.getBoundingClientRect().bottom - $('#dock').getBoundingClientRect().top + 4;
+  const dock = $('#dock');
+  const bottom = dock.offsetParent ? scr.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + 4 : 8;
   const side = $('#side');
   const right = side.classList.contains('collapsed') ? 8 : side.getBoundingClientRect().width + 16;
   return { top, bottom, left: 8, right };
@@ -629,7 +630,7 @@ function bindGameEvents(r) {
     const isYou = player.id === 'you';
     if (isYou) { sfx.place(g.warmth(node.word) / g.len); haptic('light'); } else sfx.other();
     const warm = g.showWarmth() ? ` <span class="pips-txt">${'●'.repeat(g.warmth(node.word))}${'○'.repeat(g.len - g.warmth(node.word))}</span>` : '';
-    const steal = g.mode === 'race' && parent.owner && parent.owner !== player.id ? ` <em>built on ${esc(g.player(parent.owner).name)}'s branch!</em>` : '';
+    const steal = g.mode === 'race' && parent.owner && parent.owner !== player.id ? ` <em>built on ${parent.owner === 'you' ? 'your' : esc(g.player(parent.owner).name) + "'s"} branch!</em>` : '';
     feed(`${name(player)} ${up(parent.word)} → <b class="w">${up(node.word)}</b>${node.leap ? ' <em>⤴ leap</em>' : ''}${warm}${steal}`, player.color, null, node.id);
     if (!isYou) ticker(`${name(player)} ${up(parent.word)} → <b>${up(node.word)}</b>${steal ? ' <em>(stole a branch)</em>' : ''}`, player.color);
     if (!isYou && parent.owner === 'you') taunt(player, 'steal', 0.7);
@@ -693,7 +694,8 @@ function bindGameEvents(r) {
       r.board.bridgeFx(node);
       sfx.bridge();
       if (isYou) haptic('medium');
-      ticker(`🌉 ${isYou ? 'You' : name(player)} built a <b>BRIDGE</b> — the tree is ${g.frontier} step${g.frontier === 1 ? '' : 's'} from the Crown`, '#ffd76a');
+      // Your own bridges already pop on the board; the ticker only reports rivals'.
+      if (!isYou) ticker(`🌉 ${name(player)} built a bridge · ${g.frontier} to go`, player.color);
     }
     if (fruit) {
       r.board.clearFruit(node.parentId, true);
