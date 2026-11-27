@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 256">
+  <!-- exploration lockup: wordmark set in live <text> (Fredoka/rounded sans) — to be outlined for the final -->
+  <g>
+  <!--Word Tree — Sprouting Tile-->
+  <!-- A v3 · letter tile with a W (diagonals exactly 75°) and a two-leaf sprout -->
+  <path fill="#000" d="M84 102h88a34 34 0 0 1 34 34v70a34 34 0 0 1-34 34H84a34 34 0 0 1-34-34v-70a34 34 0 0 1 34-34z"/>
+  <path fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M93.17 134.00 L112.99 208.00 L128.00 152.00 L143.01 208.00 L162.83 134.00"/>
+  <path fill="#000" d="M121 102V84h14v18z"/>
+  <path fill="#000" d="M128 88C128 60 108 42 76 42c0 32 20 46 52 46z"/>
+  <path fill="#000" d="M128 88c0-32 20-54 56-54 0 36-22 54-56 54z"/>
+</g>
+  <text x="290" y="168" font-family="Fredoka, 'Arial Rounded MT Bold', Nunito, sans-serif" font-weight="700" font-size="118" letter-spacing="-2" fill="#000">Word Tree</text>
+</svg>

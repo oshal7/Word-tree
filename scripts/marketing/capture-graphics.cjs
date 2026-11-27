@@ -165,36 +165,24 @@ async function compose(browser, rawFile, [head, sub], out, { w = 1080, h = 1920 
 }
 
 async function featureGraphic(browser) {
+  // Brand lockup + promise on the left, real gameplay in a tilted phone on the right, on the brand sunrise.
   const page = await browser.newPage({ viewport: { width: 1024, height: 500 } });
-  const icon = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'assets/icon-only.png')).toString('base64');
-  const card = (word, color, x, y, extra = '') => `<g transform="translate(${x} ${y})" ${extra}><rect x="-62" y="-24" width="124" height="48" rx="13" fill="#f6efe2" stroke="${color}" stroke-width="4"/><text y="10" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="26" letter-spacing="7" fill="#2a2018">${word}</text></g>`;
+  const b64 = (f) => 'data:image/' + (f.endsWith('.svg') ? 'svg+xml' : 'png') + ';base64,' + fs.readFileSync(path.join(ROOT, f)).toString('base64');
+  const shot = path.join(RAW, 'phone-1-hero.png');
   await page.setContent(`<style>${FONTS}html,body{margin:0;width:1024px;height:500px;overflow:hidden}
-    body{background:radial-gradient(700px 500px at 75% 110%,#245a49,transparent 65%),radial-gradient(600px 400px at 10% -20%,#1d3a55,transparent 60%),#0d1f1b;font-family:Nunito}
-    .l{position:absolute;left:70px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:14px;width:470px}
-    .brand{display:flex;align-items:center;gap:18px}
-    .brand img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-    h1{margin:0;font-family:Fredoka;font-weight:700;font-size:78px;color:#eaf5ee;letter-spacing:-2px;line-height:1}
-    h1 span{color:#5ee6a8}
-    p{margin:0;font-size:29px;font-weight:800;color:#cfe3d9;line-height:1.25}
-    p em{font-style:normal;color:#ffd76a}
-    svg{position:absolute;right:30px;top:20px}
+    body{background:radial-gradient(520px 420px at 30% 40%,rgba(255,255,255,.22),transparent 70%),linear-gradient(135deg,#FFB25B,#FF6F5B);font-family:Nunito}
+    .l{position:absolute;left:64px;top:0;bottom:0;width:520px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+    .l img{width:430px}
+    p{margin:0;font-size:31px;font-weight:800;color:#4A2412;line-height:1.25}
+    p em{font-style:normal;color:#1B6B47}
+    .tag{display:flex;gap:10px}.tag span{background:rgba(255,255,255,.3);color:#4A2412;font-weight:800;font-size:16px;padding:7px 14px;border-radius:99px}
+    .phone{position:absolute;right:60px;top:42px;width:260px;height:470px;border-radius:38px;padding:10px;background:#0b1512;transform:rotate(6deg);box-shadow:0 30px 60px rgba(90,30,5,.35)}
+    .phone img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:30px}
   </style>
-  <div class="l"><div class="brand"><img src="${icon}"><h1>Word<br><span>Tree</span></h1></div>
-    <p>Change <em>one letter.</em><br>Grow the tree. Reach the Crown.</p></div>
-  <svg width="460" height="460" viewBox="0 0 460 460">
-    <g fill="none" stroke-width="5" stroke-linecap="round">
-      <path d="M230 400 C230 360 140 360 140 330" stroke="#5ee6a8"/><path d="M230 400 C230 360 340 360 340 330" stroke="#ff8fab"/>
-      <path d="M140 300 C140 260 70 260 70 220" stroke="#7cc8ff"/><path d="M140 300 C140 260 205 260 205 220" stroke="#5ee6a8"/>
-      <path d="M340 300 L345 220" stroke="#ff8fab"/><path d="M205 190 C205 150 230 150 230 130" stroke="#ffd76a" stroke-width="7"/>
-      <path d="M230 90 L230 60" stroke="#ffd76a" stroke-width="7"/>
-    </g>
-    <defs><radialGradient id="cg"><stop offset="0" stop-color="#ffd76a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="230" cy="40" r="95" fill="url(#cg)"/>
-    ${card('HARM', '#c9a27e', 230, 420)}${card('HARD', '#5ee6a8', 140, 315)}${card('FARM', '#ff8fab', 340, 315)}
-    ${card('HARE', '#7cc8ff', 70, 205)}${card('HERD', '#5ee6a8', 205, 205)}${card('FIRM', '#ff8fab', 345, 205)}
-    ${card('FLEE', '#5ee6a8', 230, 112)}
-    <g transform="translate(230 38)"><rect x="-66" y="-26" width="132" height="52" rx="14" fill="#fff3c4" stroke="#ffd76a" stroke-width="5" stroke-dasharray="9 6"/><text y="11" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="28" letter-spacing="7" fill="#2a2018">FREE</text></g>
-  </svg>`);
+  <div class="l"><img src="${b64('marketing/brand/logo/final/wordtree-lockup-horizontal-ink.svg')}" alt="">
+    <p>Change <em>one letter.</em><br>Grow the tree. Reach the Crown.</p>
+    <div class="tag"><span>Free</span><span>Offline</span><span>No ads</span></div></div>
+  ${fs.existsSync(shot) ? `<div class="phone"><img src="${b64(path.relative(ROOT, shot))}"></div>` : ''}`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: path.join(IMG, 'featureGraphic.png') });
   await page.close();

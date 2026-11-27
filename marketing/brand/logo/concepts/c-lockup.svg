@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 256">
+  <!-- exploration lockup: wordmark set in live <text> (Fredoka/rounded sans) — to be outlined for the final -->
+  <g>
+  <!--Word Tree — Word Path-->
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#000"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#000"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><circle cx="212" cy="72" r="31" fill="#000"/>
+</g>
+  <text x="290" y="168" font-family="Fredoka, 'Arial Rounded MT Bold', Nunito, sans-serif" font-weight="700" font-size="118" letter-spacing="-2" fill="#000">Word Tree</text>
+</svg>

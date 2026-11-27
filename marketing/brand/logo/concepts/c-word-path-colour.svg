@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#0D1F1B"/><g transform="translate(128 128) scale(.78) translate(-128 -128)">
+  <title>Word Tree — Word Path</title>
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#5EE6A8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#F6EFE2"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#F6EFE2"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#F6EFE2"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#F6EFE2"/><circle cx="212" cy="72" r="31" fill="#FFD76A"/>
+</g></svg>

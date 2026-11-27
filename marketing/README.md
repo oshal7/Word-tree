@@ -33,6 +33,12 @@ Phone screenshot story (one idea each, in order): **1** Change one letter → **
 
 All are H.264 + AAC at 30 fps with the moov atom at the front (fast start). The soundtrack is original and synthesized by `scripts/marketing/make-audio.py`: a music bed plus sound effects synced to every on-screen event. There's nothing to license. Storyboards are in `video/storyboard.md`.
 
+### Banners — `marketing/graphics/banners/`
+Google display ads (300×250, 336×280, 728×90, 320×50, 320×100, 160×600, 300×600, 1200×628, 1200×1200), X header (1500×500), YouTube channel art (2560×1440, safe-area aware), Facebook cover (1640×624), Instagram post (1080×1080) and story (1080×1920), and a profile avatar (800×800). Regenerate with `node scripts/marketing/make-banners.cjs`.
+
+### Logo — `marketing/brand/logo/final/`
+App icon, adaptive layers, symbol, one-colour, favicon, wordmark and lockups as clean SVG. See `brand/brand-guide.md`.
+
 ### Graphics — `marketing/graphics/`
 - `social/post-1080x1350-*.png`: portrait feed posts
 - `raw/phone-*.png`: uncaptioned 1200×2160 gameplay captures (for press, blog posts and new compositions)

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- C v2 · Word Path: W through five tile nodes; the Crown node (top right) is round and larger. -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"
+        d="M46 76L88 186L128 108L168 186L208 70"/>
+  <rect x="22" y="52" width="48" height="48" rx="13" fill="#000"/>
+  <rect x="64" y="162" width="48" height="48" rx="13" fill="#000"/>
+  <rect x="104" y="84" width="48" height="48" rx="13" fill="#000"/>
+  <rect x="144" y="162" width="48" height="48" rx="13" fill="#000"/>
+  <circle cx="208" cy="64" r="32" fill="#000"/>
+</svg>

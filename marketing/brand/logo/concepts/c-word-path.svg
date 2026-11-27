@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- C · Word Path: a W traced as a word-ladder path through five tile nodes; the last node is the Crown.
+       Nodes 44×44 r12 at W vertices; path 18 wide -->
+  <path fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+        d="M44 70L86 190L128 104L170 190L212 70"/>
+  <rect x="22" y="48" width="44" height="44" rx="12" fill="#000"/>
+  <rect x="64" y="168" width="44" height="44" rx="12" fill="#000"/>
+  <rect x="106" y="82" width="44" height="44" rx="12" fill="#000"/>
+  <rect x="148" y="168" width="44" height="44" rx="12" fill="#000"/>
+  <rect x="190" y="48" width="44" height="44" rx="12" fill="#000"/>
+</svg>

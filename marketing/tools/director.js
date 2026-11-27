@@ -29,15 +29,14 @@
       background: rgba(255,255,255,.45); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(94,230,168,.35); animation: tap .55s ease-out forwards; }
     @keyframes tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
     .key.ad-press { background: #5ee6a8 !important; color: #062418 !important; transform: scale(.92); }
-    .ad-end { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; align-content: center; gap: 18px; text-align: center;
-      background: radial-gradient(900px 700px at 50% 40%, #1d4a3c, #0b1a17 70%); animation: endIn .5s ease-out both; }
-    .ad-end img { width: var(--end-icon, 180px); height: var(--end-icon, 180px); border-radius: 22%; box-shadow: 0 20px 60px rgba(0,0,0,.5), 0 0 60px rgba(94,230,168,.25); animation: endPop .6s .1s cubic-bezier(.2,1.6,.4,1) both; }
-    .ad-end h1 { margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: var(--end-title, 64px); color: #eaf5ee; letter-spacing: -1px; }
-    .ad-end h1 span { color: #5ee6a8; }
-    .ad-end p { margin: 0; font-family: Nunito, sans-serif; font-weight: 800; font-size: var(--end-sub, 24px); color: #cfe3d9; max-width: 85%; }
-    .ad-end .pill { margin-top: 8px; font-family: Fredoka, sans-serif; font-weight: 700; font-size: var(--end-pill, 26px); color: #062418; background: linear-gradient(180deg,#6ff0b4,#3fc98b);
-      padding: 14px 34px; border-radius: 999px; box-shadow: 0 6px 0 #2a9c69, 0 12px 30px rgba(63,201,139,.35); animation: pulse 1.1s .6s ease-in-out infinite; }
-    .ad-end small { font-family: Nunito, sans-serif; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #9dbbb0; font-size: var(--end-small, 15px); }
+    .ad-end { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; align-content: center; gap: 16px; text-align: center;
+      background: radial-gradient(70% 55% at 50% 38%, rgba(255,255,255,.22), transparent 70%), linear-gradient(#FFB25B, #FF6F5B); animation: endIn .5s ease-out both; }
+    .ad-end img.icon { width: var(--end-icon, 180px); height: var(--end-icon, 180px); border-radius: 22%; box-shadow: 0 18px 50px rgba(120,40,10,.35); animation: endPop .6s .1s cubic-bezier(.2,1.6,.4,1) both; }
+    .ad-end img.mark { width: calc(var(--end-title, 64px) * 5.4); max-width: 86vw; height: auto; animation: endPop .6s .2s cubic-bezier(.2,1.6,.4,1) both; }
+    .ad-end p { margin: 0; font-family: Nunito, sans-serif; font-weight: 800; font-size: var(--end-sub, 24px); color: #4A2412; max-width: 85%; }
+    .ad-end .pill { margin-top: 6px; font-family: Fredoka, sans-serif; font-weight: 700; font-size: var(--end-pill, 26px); color: #FFFFFF; background: linear-gradient(180deg,#2FA65A,#1B6B47);
+      padding: 14px 34px; border-radius: 999px; box-shadow: 0 6px 0 #124B32, 0 12px 30px rgba(18,75,50,.35); animation: pulse 1.1s .6s ease-in-out infinite; }
+    .ad-end small { font-family: Nunito, sans-serif; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6B2F14; font-size: var(--end-small, 15px); }
     @keyframes endIn { from { opacity: 0; } }
     @keyframes endPop { from { transform: scale(.5); opacity: 0; } }
     @keyframes pulse { 50% { transform: scale(1.06); } }
@@ -65,10 +64,10 @@
     document.body.appendChild(d);
     setTimeout(() => d.remove(), 600);
   }
-  function endCard({ title = 'Word <span>Tree</span>', sub = 'Change one letter. Grow the tree. Reach the Crown.', pill = 'Play free', small = 'Free on Android · Works offline' } = {}) {
+  function endCard({ sub = 'Change one letter. Grow the tree. Reach the Crown.', pill = 'Play free', small = 'Free on Android · Works offline' } = {}) {
     const e = document.createElement('div');
     e.className = 'ad-end';
-    e.innerHTML = `<img src="assets/icon-only.png" alt=""><h1>${title}</h1><p>${sub}</p><div class="pill">${pill}</div><small>${small}</small>`;
+    e.innerHTML = `<img class="icon" src="assets/icon-only.png" alt=""><img class="mark" src="marketing/brand/logo/final/wordtree-wordmark-ink.svg" alt="Word Tree"><p>${sub}</p><div class="pill">${pill}</div><small>${small}</small>`;
     document.body.appendChild(e);
     log('endcard');
   }

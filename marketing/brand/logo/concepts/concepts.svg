@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="984" viewBox="0 0 1600 984"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="984" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Word Path</title>
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#000"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#000"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><circle cx="212" cy="72" r="31" fill="#000"/>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 256" x="90" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <!-- exploration lockup: wordmark set in live <text> (Fredoka/rounded sans) — to be outlined for the final -->
+  <g>
+  <!--Word Tree — Word Path-->
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#000"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#000"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><circle cx="212" cy="72" r="31" fill="#000"/>
+</g>
+  <text x="290" y="168" font-family="Fredoka, 'Arial Rounded MT Bold', Nunito, sans-serif" font-weight="700" font-size="118" letter-spacing="-2" fill="#000">Word Tree</text>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Word Path</title>
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#000"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#000"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><circle cx="212" cy="72" r="31" fill="#000"/>
+</svg></g><text x="122" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Word Path</title>
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#000"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#000"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><circle cx="212" cy="72" r="31" fill="#000"/>
+</svg></g><text x="196" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Word Path</title>
+  <!-- C v3 · W through four tile nodes (inner strokes exactly 60°) ending on the round Crown node -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" d="M44.00 72.00 L88.00 184.00 L128.00 114.72 L168.00 184.00 L212.00 72.00"/>
+  <rect x="20.00" y="48.00" width="48" height="48" rx="13" fill="#000"/><rect x="64.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><rect x="104.00" y="90.72" width="48" height="48" rx="13" fill="#000"/><rect x="144.00" y="160.00" width="48" height="48" rx="13" fill="#000"/><circle cx="212" cy="72" r="31" fill="#000"/>
+</svg></g><text x="246" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · Word Path</text><text x="90.0" y="808" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="90.0" y="842" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A W traced as a word-ladder path through</text><text x="90.0" y="868" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">letter tiles, ending on the round Crown.</text><rect x="562.667" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- B v2 · Tile Tree: visible Y-fork; side tiles lower, crown tile on top -->
+  <title>Word Tree — Tile Tree</title>
+  <path fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 236V176M128 176C128 150 72 160 72 136M128 176C128 150 184 160 184 136M128 176V82"/>
+  <rect x="44" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="156" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="100" y="20" width="56" height="56" rx="15" fill="#000"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 256" x="592.667" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <!-- exploration lockup: wordmark set in live <text> (Fredoka/rounded sans) — to be outlined for the final -->
+  <g>
+  <!-- B v2 · Tile Tree: visible Y-fork; side tiles lower, crown tile on top -->
+  <!--Word Tree — Tile Tree-->
+  <path fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 236V176M128 176C128 150 72 160 72 136M128 176C128 150 184 160 184 136M128 176V82"/>
+  <rect x="44" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="156" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="100" y="20" width="56" height="56" rx="15" fill="#000"/>
+</g>
+  <text x="290" y="168" font-family="Fredoka, 'Arial Rounded MT Bold', Nunito, sans-serif" font-weight="700" font-size="118" letter-spacing="-2" fill="#000">Word Tree</text>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- B v2 · Tile Tree: visible Y-fork; side tiles lower, crown tile on top -->
+  <title>Word Tree — Tile Tree</title>
+  <path fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 236V176M128 176C128 150 72 160 72 136M128 176C128 150 184 160 184 136M128 176V82"/>
+  <rect x="44" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="156" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="100" y="20" width="56" height="56" rx="15" fill="#000"/>
+</svg>
+</g><text x="624.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- B v2 · Tile Tree: visible Y-fork; side tiles lower, crown tile on top -->
+  <title>Word Tree — Tile Tree</title>
+  <path fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 236V176M128 176C128 150 72 160 72 136M128 176C128 150 184 160 184 136M128 176V82"/>
+  <rect x="44" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="156" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="100" y="20" width="56" height="56" rx="15" fill="#000"/>
+</svg>
+</g><text x="698.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- B v2 · Tile Tree: visible Y-fork; side tiles lower, crown tile on top -->
+  <title>Word Tree — Tile Tree</title>
+  <path fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 236V176M128 176C128 150 72 160 72 136M128 176C128 150 184 160 184 136M128 176V82"/>
+  <rect x="44" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="156" y="92" width="56" height="56" rx="15" fill="#000"/>
+  <rect x="100" y="20" width="56" height="56" rx="15" fill="#000"/>
+</svg>
+</g><text x="748.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Tile Tree</text><text x="592.6666666666667" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A trunk forks into three letter tiles; the</text><text x="592.6666666666667" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">top tile is the Crown.</text><rect x="1065.33" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Sprouting Tile</title>
+  <!-- A v3 · letter tile with a W (diagonals exactly 75°) and a two-leaf sprout -->
+  <path fill="#000" d="M84 102h88a34 34 0 0 1 34 34v70a34 34 0 0 1-34 34H84a34 34 0 0 1-34-34v-70a34 34 0 0 1 34-34z"/>
+  <path fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M93.17 134.00 L112.99 208.00 L128.00 152.00 L143.01 208.00 L162.83 134.00"/>
+  <path fill="#000" d="M121 102V84h14v18z"/>
+  <path fill="#000" d="M128 88C128 60 108 42 76 42c0 32 20 46 52 46z"/>
+  <path fill="#000" d="M128 88c0-32 20-54 56-54 0 36-22 54-56 54z"/>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 256" x="1095.33" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <!-- exploration lockup: wordmark set in live <text> (Fredoka/rounded sans) — to be outlined for the final -->
+  <g>
+  <!--Word Tree — Sprouting Tile-->
+  <!-- A v3 · letter tile with a W (diagonals exactly 75°) and a two-leaf sprout -->
+  <path fill="#000" d="M84 102h88a34 34 0 0 1 34 34v70a34 34 0 0 1-34 34H84a34 34 0 0 1-34-34v-70a34 34 0 0 1 34-34z"/>
+  <path fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M93.17 134.00 L112.99 208.00 L128.00 152.00 L143.01 208.00 L162.83 134.00"/>
+  <path fill="#000" d="M121 102V84h14v18z"/>
+  <path fill="#000" d="M128 88C128 60 108 42 76 42c0 32 20 46 52 46z"/>
+  <path fill="#000" d="M128 88c0-32 20-54 56-54 0 36-22 54-56 54z"/>
+</g>
+  <text x="290" y="168" font-family="Fredoka, 'Arial Rounded MT Bold', Nunito, sans-serif" font-weight="700" font-size="118" letter-spacing="-2" fill="#000">Word Tree</text>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Sprouting Tile</title>
+  <!-- A v3 · letter tile with a W (diagonals exactly 75°) and a two-leaf sprout -->
+  <path fill="#000" d="M84 102h88a34 34 0 0 1 34 34v70a34 34 0 0 1-34 34H84a34 34 0 0 1-34-34v-70a34 34 0 0 1 34-34z"/>
+  <path fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M93.17 134.00 L112.99 208.00 L128.00 152.00 L143.01 208.00 L162.83 134.00"/>
+  <path fill="#000" d="M121 102V84h14v18z"/>
+  <path fill="#000" d="M128 88C128 60 108 42 76 42c0 32 20 46 52 46z"/>
+  <path fill="#000" d="M128 88c0-32 20-54 56-54 0 36-22 54-56 54z"/>
+</svg></g><text x="1127.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Sprouting Tile</title>
+  <!-- A v3 · letter tile with a W (diagonals exactly 75°) and a two-leaf sprout -->
+  <path fill="#000" d="M84 102h88a34 34 0 0 1 34 34v70a34 34 0 0 1-34 34H84a34 34 0 0 1-34-34v-70a34 34 0 0 1 34-34z"/>
+  <path fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M93.17 134.00 L112.99 208.00 L128.00 152.00 L143.01 208.00 L162.83 134.00"/>
+  <path fill="#000" d="M121 102V84h14v18z"/>
+  <path fill="#000" d="M128 88C128 60 108 42 76 42c0 32 20 46 52 46z"/>
+  <path fill="#000" d="M128 88c0-32 20-54 56-54 0 36-22 54-56 54z"/>
+</svg></g><text x="1201.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Word Tree — Sprouting Tile</title>
+  <!-- A v3 · letter tile with a W (diagonals exactly 75°) and a two-leaf sprout -->
+  <path fill="#000" d="M84 102h88a34 34 0 0 1 34 34v70a34 34 0 0 1-34 34H84a34 34 0 0 1-34-34v-70a34 34 0 0 1 34-34z"/>
+  <path fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" d="M93.17 134.00 L112.99 208.00 L128.00 152.00 L143.01 208.00 L162.83 134.00"/>
+  <path fill="#000" d="M121 102V84h14v18z"/>
+  <path fill="#000" d="M128 88C128 60 108 42 76 42c0 32 20 46 52 46z"/>
+  <path fill="#000" d="M128 88c0-32 20-54 56-54 0 36-22 54-56 54z"/>
+</svg></g><text x="1251.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · Sprouting Tile</text><text x="1095.3333333333335" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A letter tile with a W that sprouts two</text><text x="1095.3333333333335" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">leaves: one letter, growing.</text></svg>

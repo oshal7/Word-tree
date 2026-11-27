@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A · Sprouting Tile: a letter tile (rounded square) with a two-leaf sprout from its top edge.
+       Grid: tile 152×132 at (52,104), r=34; stem 16 wide; leaves = two arcs (vesica), 45° -->
+  <path fill="#000" d="M86 104h84a34 34 0 0 1 34 34v64a34 34 0 0 1-34 34H86a34 34 0 0 1-34-34v-64a34 34 0 0 1 34-34z"/>
+  <path fill="#000" d="M120 104V80h16v24z"/>
+  <path fill="#000" d="M128 84C128 52 104 30 66 30c0 38 24 54 62 54z"/>
+  <path fill="#000" d="M128 84c0-38 24-62 66-62 0 42-26 62-66 62z"/>
+</svg>

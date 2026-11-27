@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#2EE59D"/><path d="M256 132 V86" stroke="#13241F" stroke-width="16" stroke-linecap="round"/>
+<path d="M256 100 C250 56 216 34 160 40 C160 96 202 114 256 100 Z" fill="#7BE36B" stroke="#13241F" stroke-width="12" stroke-linejoin="round"/>
+<path d="M256 94 C264 48 302 26 358 32 C356 90 314 108 256 94 Z" fill="#7BE36B" stroke="#13241F" stroke-width="12" stroke-linejoin="round"/>
+<rect x="96" y="146" width="320" height="306" rx="70" fill="#13241F"/>
+<rect x="96" y="132" width="320" height="306" rx="70" fill="#FFF4DE" stroke="#13241F" stroke-width="14"/>
+<circle cx="204" cy="218" r="20" fill="#13241F"/><circle cx="308" cy="218" r="20" fill="#13241F"/>
+<circle cx="211" cy="211" r="7" fill="#fff"/><circle cx="315" cy="211" r="7" fill="#fff"/>
+<ellipse cx="166" cy="262" rx="22" ry="13" fill="#FF8FA8" opacity=".8"/><ellipse cx="346" cy="262" rx="22" ry="13" fill="#FF8FA8" opacity=".8"/>
+<text x="256" y="404" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="170" fill="#2EB872" stroke="#13241F" stroke-width="10" paint-order="stroke">W</text></svg>

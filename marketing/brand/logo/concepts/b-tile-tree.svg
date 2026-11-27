@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- B · Tile Tree: trunk forks (Y) into three letter tiles; the top tile is the Crown.
+       Grid 8u; tiles 60×60 r16; trunk & branches 20 wide with round joins -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"
+        d="M128 234V158M128 158C128 132 82 140 82 116M128 158C128 132 174 140 174 116M128 158V84"/>
+  <rect x="52" y="92" width="60" height="60" rx="16" fill="#000"/>
+  <rect x="144" y="92" width="60" height="60" rx="16" fill="#000"/>
+  <rect x="98" y="22" width="60" height="60" rx="16" fill="#000"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#FFC531"/><rect x="232" y="300" width="48" height="166" rx="20" fill="#8A5A2B"/><path d="M256 372 L206 330" stroke="#8A5A2B" stroke-width="26" stroke-linecap="round"/><path d="M256 392 L312 344" stroke="#8A5A2B" stroke-width="26" stroke-linecap="round"/><g transform="rotate(-7 175.0 129.0)"><rect x="116" y="79" width="118" height="118" rx="26" fill="rgba(0,0,0,.18)"/>
+<rect x="116" y="70" width="118" height="118" rx="26" fill="#2ED39A"/>
+<text x="175.0" y="158.0" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="84" fill="#FFFFFF">W</text></g><g transform="rotate(7 337.0 129.0)"><rect x="278" y="79" width="118" height="118" rx="26" fill="rgba(0,0,0,.18)"/>
+<rect x="278" y="70" width="118" height="118" rx="26" fill="#FF5F8A"/>
+<text x="337.0" y="158.0" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="84" fill="#FFFFFF">O</text></g><g transform="rotate(-4 175.0 263.0)"><rect x="116" y="213" width="118" height="118" rx="26" fill="rgba(0,0,0,.18)"/>
+<rect x="116" y="204" width="118" height="118" rx="26" fill="#4D8DFF"/>
+<text x="175.0" y="292.0" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="84" fill="#FFFFFF">R</text></g><g transform="rotate(5 337.0 263.0)"><rect x="278" y="213" width="118" height="118" rx="26" fill="rgba(0,0,0,.18)"/>
+<rect x="278" y="204" width="118" height="118" rx="26" fill="#9B6BFF"/>
+<text x="337.0" y="292.0" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="84" fill="#FFFFFF">D</text></g></svg>
