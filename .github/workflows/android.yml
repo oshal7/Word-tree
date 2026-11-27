@@ -1,0 +1,110 @@
+name: Android app
+
+# Builds the Word Tree Android app (Capacitor) on every push.
+# - Always: a debug APK you can sideload, uploaded as a workflow artifact.
+# - If signing secrets are set: a signed release APK + AAB (Play Store ready).
+# - On a version tag (v1.2.3): everything is attached to a GitHub Release.
+#
+# Optional repository secrets for signed builds:
+#   ANDROID_KEYSTORE_BASE64   base64 of your .jks/.keystore file
+#   ANDROID_KEYSTORE_PASSWORD keystore password
+#   ANDROID_KEY_ALIAS         key alias
+#   ANDROID_KEY_PASSWORD      key password
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install & test
+        run: |
+          npm ci
+          npm test
+
+      - name: Generate the Android project
+        run: |
+          npm run build:web
+          npx cap add android
+          npx capacitor-assets generate --android
+
+      - name: Set app version
+        id: version
+        run: |
+          BASE=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}"; else NAME="$BASE-build.${GITHUB_RUN_NUMBER}"; fi
+          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"${NAME}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync web assets into the app
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          mkdir -p ../dist
+          cp app/build/outputs/apk/debug/app-debug.apk "../dist/WordTree-${{ steps.version.outputs.name }}-debug.apk"
+
+      - name: Build signed release APK + AAB
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          SIGN="-Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.keystore \
+                -Pandroid.injected.signing.store.password=$KS_PASS \
+                -Pandroid.injected.signing.key.alias=$KEY_ALIAS \
+                -Pandroid.injected.signing.key.password=$KEY_PASS"
+          ./gradlew assembleRelease bundleRelease --no-daemon $SIGN
+          cp app/build/outputs/apk/release/app-release.apk "../dist/WordTree-${{ steps.version.outputs.name }}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "../dist/WordTree-${{ steps.version.outputs.name }}.aab"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordTree-android-${{ steps.version.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

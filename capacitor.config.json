@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.oshal7.wordtree",
+  "appName": "Word Tree",
+  "webDir": "www",
+  "backgroundColor": "#0d1f1b",
+  "android": {
+    "backgroundColor": "#0d1f1b",
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 900, "backgroundColor": "#0d1f1b", "showSpinner": false }
+  }
+}

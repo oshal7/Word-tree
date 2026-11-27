@@ -16,7 +16,29 @@ Open `index.html` through any static web server (ES modules don't load from `fil
 npm start          # zero-dependency server → http://localhost:8080
 ```
 
-You can also host the folder on **GitHub Pages** with the included workflow: go to *Settings → Pages → Source: GitHub Actions*. Every push to `main` is then tested and deployed.
+### Web: GitHub Pages
+The workflow `.github/workflows/pages.yml` tests every push and deploys the repository's **default branch** to GitHub Pages.
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then re-run the workflow (or push).
+The game will be live at `https://<user>.github.io/<repo>/`.
+
+### Android app
+`.github/workflows/android.yml` wraps the same game in a native Android app with [Capacitor](https://capacitorjs.com) on every push:
+
+| What | Where |
+|---|---|
+| Debug APK (sideload on any phone) | *Actions → Android app → latest run → Artifacts* |
+| Signed release APK + `.aab` for Google Play | same, once signing secrets are added (below) |
+| A GitHub Release with the files attached | push a version tag: `git tag v1.0.0 && git push origin v1.0.0` |
+
+To get signed release builds, create a keystore once:
+```bash
+keytool -genkey -v -keystore wordtree.jks -alias wordtree -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 wordtree.jks   # → paste as ANDROID_KEYSTORE_BASE64
+```
+Then add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` (*Settings → Secrets and variables → Actions*). Keep the `.jks` file safe: Play Store updates must be signed with the same key.
+
+Build locally (needs Android Studio / SDK + JDK 21): `npm ci && npm run android:add && npx cap open android`.
+The Android project is generated from `capacitor.config.json` + `assets/` (icon & splash, regenerate with `npm run build:icons`), so `android/` isn't committed.
 
 ## Rules
 
@@ -30,6 +52,7 @@ You can also host the folder on **GitHub Pages** with the included workflow: go 
 |---|---|
 | 🤝 **Co-op Swarm** | Everyone shares one tree and beats the countdown together. |
 | 🏁 **Branch Race** | Same canvas, colour-coded words. First to the Crown wins. You can hijack a rival's warm branch. If time runs out, the closest branch wins. |
+| ⚔️ **Bot Duel** | 1-on-1 against a bot you choose (Pip · Juno · Ravi · Odile, Sprout → Expert) on one tree with a round timer. Single round, best of 3 or best of 5; every round is a fresh puzzle and your win/loss record is kept per opponent. |
 | 🧘 **Solo** | Just you, the clock and par. |
 
 ### Feedback on the board
@@ -68,6 +91,8 @@ Bots (Sprout / Rookie / Skilled / Expert) stand in for other players. They know 
 
 ```
 index.html            app shell
+capacitor.config.json Android app config (Capacitor)
+assets/               app icon & splash sources
 css/style.css         theme, board and HUD styles (responsive)
 js/dict.js            dictionary, word graph, BFS (pure, Node-compatible)
 js/engine.js          game rules & state machine (pure, event-driven)
@@ -77,6 +102,9 @@ js/levels.js          campaign, puzzle generator, daily puzzle
 js/main.js            screens, HUD, input, results
 data/words.js         generated word lists (SCOWL-derived)
 scripts/build-words.mjs  regenerates data/words.js (npm run build:words)
+scripts/build-web.mjs    copies the game into www/ (Pages + app)
+scripts/make-icons.cjs   renders assets/*.png
+.github/workflows/       pages.yml (web) · android.yml (APK/AAB)
 tests/                node:test suite (npm test)
 ```
 
@@ -85,3 +113,4 @@ tests/                node:test suite (npm test)
 ## Word list
 
 `data/words.js` is generated from [SCOWL](http://wordlist.aspell.net/) via the `wordlist-english` package. It has three tiers: *core* (puzzle endpoints), *common* (bots, hints and par paths) and *extra* (rarer words players may still play). Offensive words are filtered. See `data/WORDLIST-LICENSE.txt`.
+Fonts (Fredoka, Nunito) are bundled under the SIL Open Font License (`css/fonts/OFL.txt`), so the game works offline.

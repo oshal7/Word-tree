@@ -1,15 +1,26 @@
 {
   "name": "word-tree",
   "version": "1.0.0",
-  "description": "Word Tree — a real-time branching word-ladder game. Grow a tree of one-letter changes from the Root word to the Crown word.",
+  "description": "Word Tree \u2014 a real-time branching word-ladder game. Grow a tree of one-letter changes from the Root word to the Crown word.",
   "type": "module",
   "private": true,
   "scripts": {
     "start": "node scripts/serve.mjs",
     "build:words": "node scripts/build-words.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "build:icons": "node scripts/make-icons.cjs",
+    "android:add": "npm run build:web && npx cap add android && npx capacitor-assets generate --android",
+    "android:sync": "npm run build:web && npx cap sync android"
   },
   "devDependencies": {
-    "wordlist-english": "^1.2.1"
+    "wordlist-english": "^1.2.1",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/assets": "3.0.5"
+  },
+  "dependencies": {
+    "@capacitor/app": "7.1.2",
+    "@capacitor/core": "7.6.11"
   }
 }

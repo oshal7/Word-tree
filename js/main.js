@@ -27,6 +27,7 @@ function show(id) {
   if (id === 'campaign') renderCampaign();
   if (id === 'quick') renderQuick();
   if (id === 'howto') renderHowTo();
+  if (id === 'duel') renderDuel();
   if (id === 'daily') { show('home'); startDaily(); }
 }
 
@@ -43,6 +44,8 @@ function renderHome() {
   const d = dailyPuzzle();
   const done = s.daily[d.key];
   $('#home-daily-sub').textContent = done ? `#${d.number} solved in ${done.steps} steps ✓` : `Puzzle #${d.number} · ${DIFFICULTY[d.difficulty].label}`;
+  const dr = Object.values(s.duel || {}).reduce((a, d) => ({ w: a.w + d.w, l: a.l + d.l }), { w: 0, l: 0 });
+  $('#home-duel-sub').textContent = dr.w + dr.l ? `Duel record ${dr.w}W – ${dr.l}L` : '1-on-1 vs a bot · timed rounds';
   $('#toggle-sound').setAttribute('aria-pressed', s.sound);
   $('#toggle-sound').textContent = s.sound ? '🔊 Sound' : '🔇 Muted';
   $('#toggle-motion').setAttribute('aria-pressed', s.reducedMotion);
@@ -165,6 +168,68 @@ function startDaily() {
   });
 }
 
+// ---------- bot duel ----------
+const DUEL_OPPONENTS = [
+  { skill: 'sprout', name: 'Pip', color: '#9be15d', blurb: 'Still learning to spell. Slow and curious.' },
+  { skill: 'rookie', name: 'Juno', color: '#7cc8ff', blurb: 'Knows the basics, sometimes wanders off.' },
+  { skill: 'skilled', name: 'Ravi', color: '#ffb84d', blurb: 'Quick, sharp, and loves stealing branches.' },
+  { skill: 'expert', name: 'Odile', color: '#ff6b6b', blurb: 'Lightning fast. Prunes without mercy.' },
+];
+const duelCfg = { skill: 'rookie', difficulty: 'easy', seconds: 120, best: 3, ...(store.get().duelCfg || {}) };
+
+function renderDuel() {
+  const rec = store.get().duel || {};
+  const seg = (name, opts, val) => `<div class="seg" data-name="${name}">${opts.map(([v, l, sub]) =>
+    `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+  $('#duel-setup').innerHTML = `
+    <p class="intro-text">Just you and one bot on a single tree. Each round is a fresh puzzle against the clock —
+      first to the Crown takes the round; if time runs out, the closest branch wins it.</p>
+    <div class="field"><label>Opponent</label><div class="opp-grid">${DUEL_OPPONENTS.map(o => {
+      const r = rec[o.skill];
+      return `<button class="opp ${duelCfg.skill === o.skill ? 'on' : ''}" data-skill="${o.skill}" style="--c:${o.color}">
+        <i class="av">${o.name[0]}</i><b>${o.name}</b><small class="opp-skill">${BOT_SKILL[o.skill].label}</small>
+        <span class="opp-blurb">${o.blurb}</span><span class="opp-rec">${r ? `${r.w}W – ${r.l}L` : 'Not yet played'}</span></button>`;
+    }).join('')}</div></div>
+    <div class="field"><label>Words</label>${seg('difficulty', [['easy', 'Easy', '4 letters'], ['medium', 'Medium', '4 · bottlenecks'], ['hard', 'Hard', '5 letters']], duelCfg.difficulty)}</div>
+    <div class="field"><label>Round timer</label>${seg('seconds', [[60, '1 min'], [90, '1:30'], [120, '2 min'], [180, '3 min']], duelCfg.seconds)}</div>
+    <div class="field"><label>Series</label>${seg('best', [[1, 'Single round'], [3, 'Best of 3'], [5, 'Best of 5']], duelCfg.best)}</div>
+    <button class="btn big primary start-btn" id="duel-start">⚔️ Start the Duel</button>`;
+  for (const b of $$('.opp')) b.addEventListener('click', () => { duelCfg.skill = b.dataset.skill; saveDuelCfg(); renderDuel(); });
+  for (const sg of $$('.seg', $('#duel-setup'))) {
+    sg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      duelCfg[sg.dataset.name] = sg.dataset.name === 'difficulty' ? b.dataset.v : Number(b.dataset.v);
+      saveDuelCfg(); renderDuel();
+    });
+  }
+  $('#duel-start').addEventListener('click', () => startDuel());
+}
+function saveDuelCfg() { store.set({ duelCfg: { ...duelCfg } }); }
+
+function startDuel(series) {
+  const opp = DUEL_OPPONENTS.find(o => o.skill === duelCfg.skill) || DUEL_OPPONENTS[1];
+  if (!series) series = { best: duelCfg.best, need: Math.ceil(duelCfg.best / 2), you: 0, bot: 0, round: 0, history: [], opp: opp.skill };
+  series.round++;
+  const { root, target } = generatePuzzle(duelCfg.difficulty);
+  const leap = duelCfg.difficulty === 'easy' ? 0 : 1;
+  openIntro({
+    kind: 'duel', name: 'Bot Duel', root, target, mode: 'race', difficulty: duelCfg.difficulty,
+    bots: [{ skill: opp.skill, name: opp.name, color: opp.color }],
+    powers: { hint: 1, leap, prune: 1, freeze: 1 }, time: duelCfg.seconds, series,
+    intro: series.best === 1 ? `One round, winner takes all. Beat ${opp.name} to the Crown!` : `First to ${series.need} round wins takes the duel.`,
+  });
+}
+
+function duelScoreboard(spec, lastWinner) {
+  const ser = spec.series, opp = spec.bots[0];
+  const dots = (who) => Array.from({ length: ser.need }, (_, i) => `<i class="${i < ser[who] ? 'on' : ''}"></i>`).join('');
+  return `<div class="duel-board">
+    <div class="db-side ${lastWinner === 'you' ? 'just' : ''}" style="--c:${COLORS[0]}"><span class="av">★</span><b>${esc(store.get().name || 'You')}</b><span class="db-dots">${dots('you')}</span></div>
+    <div class="db-score">${ser.you}<small>–</small>${ser.bot}</div>
+    <div class="db-side ${lastWinner === 'bot' ? 'just' : ''}" style="--c:${opp.color}"><span class="av">${esc(opp.name[0])}</span><b>${esc(opp.name)}</b><span class="db-dots">${dots('bot')}</span></div>
+  </div>${lastWinner === null ? '<p class="muted">Round drawn — nobody grew a branch.</p>' : ''}`;
+}
+
 // ---------- how to ----------
 function tiles(w, cls = '', hi = []) { return `<span class="mini-word ${cls}">${[...w].map((c, i) => `<i class="${hi.includes(i) ? 'chg' : ''}">${up(c)}</i>`).join('')}</span>`; }
 function renderHowTo() {
@@ -194,6 +259,7 @@ function renderHowTo() {
     <h3>🎮 Modes</h3>
     <div class="two">
       <div><h4>🤝 Co-op Swarm</h4><p>All players share one tree and race the countdown together. Divide and conquer: one person tries vowels, another consonants.</p></div>
+      <div><h4>⚔️ Bot Duel</h4><p>A timed 1-on-1 series against a bot of your choice (Pip, Juno, Ravi or Odile). Every round is a fresh tree; first to the Crown — or closest at the buzzer — takes the round.</p></div>
       <div><h4>🏁 Branch Race</h4><p>Everyone builds on the same canvas. First to connect the Crown wins. Build your own chain — or hijack a rival's warm branch! If time runs out, the closest branch wins.</p></div>
     </div>
   </article>
@@ -248,18 +314,19 @@ function openIntro(spec) {
   const d = getDict(spec.root.length);
   const par = d.shortestPath(spec.root, spec.target).length - 1;
   const name = store.get().name;
-  const players = [{ name, color: COLORS[0], you: true }, ...spec.bots.map((b, i) => ({ name: BOT_NAMES[i], color: COLORS[i + 1], skill: b.skill }))];
+  const players = [{ name, color: COLORS[0], you: true }, ...spec.bots.map((b, i) => ({ name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], skill: b.skill }))];
   const powers = Object.entries(spec.powers).filter(([, v]) => v > 0);
   const stallLeap = DIFFICULTY[spec.difficulty].leapMode === 'stall';
   openModal(`
     <div class="intro">
-      <div class="intro-kicker">${spec.kind === 'campaign' ? `Level ${spec.levelIndex + 1}` : esc(spec.name)} · ${MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label}</div>
-      <h2>${spec.kind === 'campaign' ? esc(spec.name) : 'Ready?'}</h2>
+      <div class="intro-kicker">${spec.kind === 'campaign' ? `Level ${spec.levelIndex + 1}` : esc(spec.name)} · ${spec.kind === 'duel' ? `Best of ${spec.series.best}` : MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label}</div>
+      <h2>${spec.kind === 'campaign' ? esc(spec.name) : spec.kind === 'duel' ? `Round ${spec.series.round}` : 'Ready?'}</h2>
       <div class="intro-words">${tiles(spec.root, 'root')}<span class="arrow">→</span>${tiles(spec.target, 'crown')}</div>
       <p class="intro-text">${esc(spec.intro || '')}</p>
       ${goalsFor(spec, par)}
+      ${spec.kind === 'duel' ? duelScoreboard(spec) : ''}
       <div class="intro-grid">
-        <div><h4>${spec.mode === 'race' ? 'Racers' : 'Gardeners'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
+        <div><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Gardeners'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
         <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].desc)}">${POWER_ICON[k]} ${POWER_INFO[k].name} ×${v}</span>`).join('') || '<span>None</span>'}${stallLeap ? '<span title="Unlocks after 15s with no new words">⤴ Leap on stall</span>' : ''}</div></div>
       </div>
       <div class="intro-meta"><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span><span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
@@ -268,7 +335,11 @@ function openIntro(spec) {
         <button class="btn primary big" id="intro-go">Play ▶</button>
       </div>
     </div>`);
-  $('#intro-back').onclick = () => closeModal();
+  $('#intro-back').onclick = () => {
+    closeModal();
+    // Leaving from a finished round (e.g. "Next level" / "Round 2" then Back): return to that mode's menu.
+    if (round?.ended) { endRoundCleanup(); show({ campaign: 'campaign', duel: 'duel', quick: 'quick' }[spec.kind] || 'home'); }
+  };
   $('#intro-go').onclick = () => { sfx.unlock(); closeModal(); startRound(spec); };
   setTimeout(() => $('#intro-go')?.focus(), 30);
 }
@@ -294,7 +365,7 @@ function startRound(spec) {
   const clock = makeClock();
   const you = { id: 'you', name: store.get().name || 'You', color: COLORS[0], isBot: false, powers: { ...spec.powers } };
   const botPlayers = spec.bots.map((b, i) => ({
-    id: `bot${i}`, name: BOT_NAMES[i], color: COLORS[i + 1], isBot: true, skill: b.skill,
+    id: `bot${i}`, name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], isBot: true, skill: b.skill,
     powers: spec.mode === 'race' ? { prune: 1, freeze: 1 } : {},
   }));
   const game = new Game({
@@ -309,7 +380,9 @@ function startRound(spec) {
 
   $('#hud-root').textContent = up(spec.root);
   $('#hud-target').textContent = up(spec.target);
-  $('#hud-meta').textContent = `${MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label} · Par ${game.par}`;
+  $('#hud-meta').textContent = spec.kind === 'duel'
+    ? `Duel · Round ${spec.series.round} · You ${spec.series.you}–${spec.series.bot} ${spec.bots[0].name} · Par ${game.par}`
+    : `${MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
   $('#screen-game').dataset.mode = spec.mode;
   $('#screen-game').classList.toggle('no-warmth', !game.showWarmth());
@@ -763,6 +836,7 @@ function pause() {
   { onClose: () => r.clock.resume() });
   $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); $('#word-input').focus(); };
   $('#p-restart').onclick = () => { closeModal(); startRound(r.spec); };
+  if (r.spec.kind === 'duel') $('#p-restart').remove(); // no take-backs in a duel
   $('#p-quit').onclick = () => { closeModal(); endRoundCleanup(); show(r.spec.kind === 'campaign' ? 'campaign' : 'home'); };
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && round && round.game.status === 'playing' && $('#modal').hidden) pause(); });
@@ -800,6 +874,22 @@ function finishRound() {
     if (stars) store.levelResult(spec.id, stars, timeMs);
     starList = `<div class="stars-big">${goals.map((ok, i) => `<i class="${ok ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.25}s">★</i>`).join('')}</div>`;
   }
+  let duelHtml = '', duelOver = false, duelTitle = '';
+  if (spec.kind === 'duel') {
+    const ser = spec.series;
+    const opp = spec.bots[0];
+    const rw = g.winner ? (g.winner.id === 'you' ? 'you' : 'bot') : null;
+    ser.history.push(rw);
+    if (rw) ser[rw]++;
+    duelOver = ser.you >= ser.need || ser.bot >= ser.need;
+    if (duelOver) {
+      const rec = (s.duel ||= {})[opp.skill] ||= { w: 0, l: 0 };
+      if (ser.you > ser.bot) rec.w++; else rec.l++;
+      store.save();
+      duelTitle = ser.you > ser.bot ? `You beat ${esc(opp.name)} ${ser.you}–${ser.bot}!` : `${esc(opp.name)} wins the duel ${ser.bot}–${ser.you}`;
+    }
+    duelHtml = duelScoreboard(spec, rw);
+  }
   let shareText = '';
   if (spec.kind === 'daily' && won) {
     const prev = s.daily[spec.daily.key];
@@ -824,9 +914,10 @@ function finishRound() {
     if (round !== r) return;
     openModal(`
     <div class="results ${youWon ? 'win' : 'lose'}">
-      <div class="res-emoji">${emoji}</div>
-      <h2>${title}</h2>
-      ${starList}
+      <div class="res-emoji">${duelOver ? (spec.series.you > spec.series.bot ? '👑' : '🤖') : emoji}</div>
+      <h2>${duelOver ? duelTitle : title}</h2>
+      ${duelOver ? `<p class="muted">${title}</p>` : ''}
+      ${starList}${duelHtml}
       <div class="res-stats">
         <div><b>${won ? steps : '—'}</b><small>path steps${won && g.winPath.some(n => n.leap) ? ' (with Leap)' : ''}</small></div>
         <div><b>${g.par}</b><small>par</small></div>
@@ -842,12 +933,14 @@ function finishRound() {
         <button class="btn ghost" id="r-menu">${spec.kind === 'campaign' ? 'Levels' : 'Menu'}</button>
         <button class="btn ghost" id="r-view">View tree</button>
         ${shareText ? '<button class="btn" id="r-share">Share 📋</button>' : ''}
-        <button class="btn" id="r-retry">${spec.kind === 'quick' ? 'Same puzzle' : 'Retry'}</button>
+        ${spec.kind === 'duel' ? '' : `<button class="btn" id="r-retry">${spec.kind === 'quick' ? 'Same puzzle' : 'Retry'}</button>`}
         ${next && stars ? '<button class="btn primary" id="r-next">Next level ▶</button>' : spec.kind === 'quick' ? '<button class="btn primary" id="r-new">New puzzle ▶</button>' : ''}
+        ${spec.kind === 'duel' ? `<button class="btn primary" id="r-duel">${duelOver ? 'Rematch ▶' : `Round ${spec.series.round + 1} ▶`}</button>` : ''}
       </div>
     </div>`, { dismissable: false });
     $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); show(spec.kind === 'campaign' ? 'campaign' : 'home'); };
-    $('#r-retry').onclick = () => { closeModal(); startRound(spec); };
+    if ($('#r-retry')) $('#r-retry').onclick = () => { closeModal(); startRound(spec); };
+    if ($('#r-duel')) $('#r-duel').onclick = () => { closeModal(); duelOver ? startDuel() : startDuel(spec.series); };
     $('#r-view').onclick = () => { closeModal(); showReviewBar(); };
     if ($('#r-next')) $('#r-next').onclick = () => { closeModal(); openLevelIntro(next); };
     if ($('#r-new')) $('#r-new').onclick = () => { closeModal(); startQuick(); };
@@ -866,10 +959,33 @@ function showReviewBar() {
 }
 
 // ======================================================================
+// Android app (Capacitor) integration — hardware back button
+// ======================================================================
+const CapApp = window.Capacitor?.Plugins?.App;
+if (window.Capacitor?.isNativePlatform?.()) document.body.classList.add('native');
+if (CapApp) {
+  CapApp.addListener('backButton', () => {
+    const screen = document.body.dataset.screen;
+    if (!$('#modal').hidden) {
+      if ($('#p-resume')) $('#p-resume').click();
+      else if ($('#r-menu')) $('#r-menu').click();
+      else if ($('#intro-back')) $('#intro-back').click();
+      else closeModal();
+    } else if (screen === 'game') {
+      if (round && !round.game.isOver()) pause();
+      else { endRoundCleanup(); show('home'); }
+    } else if (screen !== 'home') show('home');
+    else CapApp.exitApp();
+  });
+  // Pause automatically when the app goes to the background.
+  CapApp.addListener('pause', () => { if (round && round.game.status === 'playing' && $('#modal').hidden) pause(); });
+}
+
+// ======================================================================
 // Boot
 // ======================================================================
 applyMotion();
 show('home');
 // Deep links: #daily, #quick, #campaign, #howto
 const hash = location.hash.replace('#', '');
-if (['daily', 'quick', 'campaign', 'howto'].includes(hash)) show(hash);
+if (['daily', 'quick', 'campaign', 'howto', 'duel'].includes(hash)) show(hash);
