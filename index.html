@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Word Tree</title>
+  <meta name="description" content="Word Tree — a real-time branching word-ladder game. Grow one-letter branches from the Root word until one reaches the Crown.">
+  <meta name="theme-color" content="#0d1f1b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d1f1b'/%3E%3Cpath d='M32 52V30M32 38l-10-9M32 34l9-8' stroke='%23c9a27e' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='22' cy='27' r='6' fill='%235ee6a8'/%3E%3Ccircle cx='42' cy='24' r='6' fill='%23ff8fab'/%3E%3Ccircle cx='32' cy='16' r='7' fill='%23ffd76a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- HOME -->
+    <section class="screen" id="screen-home">
+      <div class="home-wrap">
+        <div class="hero">
+          <svg class="hero-tree" viewBox="0 0 360 230" aria-hidden="true">
+            <g class="ht-edges" fill="none" stroke-width="3" stroke-linecap="round">
+              <path d="M180 205 C180 180 110 180 110 150" stroke="#5ee6a8"/>
+              <path d="M180 205 C180 180 250 180 250 150" stroke="#ff8fab"/>
+              <path d="M110 140 C110 115 70 115 70 90" stroke="#5ee6a8"/>
+              <path d="M110 140 C110 115 150 115 150 90" stroke="#7cc8ff"/>
+              <path d="M250 140 C250 115 250 115 250 90" stroke="#ff8fab"/>
+              <path d="M150 80 C150 55 180 55 180 35" stroke="#ffd76a" class="ht-win"/>
+            </g>
+            <g class="ht-nodes" font-family="Fredoka" font-weight="600" font-size="15" text-anchor="middle">
+              <g transform="translate(180 210)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#c9a27e" stroke-width="2"/><text y="5" fill="#2a2018">H A R M</text></g>
+              <g transform="translate(110 145)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#5ee6a8" stroke-width="2"/><text y="5" fill="#2a2018">H A R D</text></g>
+              <g transform="translate(250 145)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#ff8fab" stroke-width="2"/><text y="5" fill="#2a2018">F A R M</text></g>
+              <g transform="translate(70 85)" opacity=".5"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#5ee6a8" stroke-width="2"/><text y="5" fill="#2a2018">H A R E</text></g>
+              <g transform="translate(150 85)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#7cc8ff" stroke-width="2"/><text y="5" fill="#2a2018">H E R D</text></g>
+              <g transform="translate(250 85)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#ff8fab" stroke-width="2"/><text y="5" fill="#2a2018">F I R M</text></g>
+              <g transform="translate(180 30)" class="ht-crown"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#fff3c4" stroke="#ffd76a" stroke-width="2.5"/><text y="5" fill="#2a2018">F R E E</text></g>
+            </g>
+          </svg>
+          <h1 class="logo">Word<span>Tree</span></h1>
+          <p class="tagline">Grow a tree of words, one letter at a time.<br>Race your friends — or swarm together — to reach the Crown.</p>
+        </div>
+        <div class="home-menu">
+          <button class="btn big primary" data-go="campaign"><span class="bi">🌱</span><span><b>Campaign</b><small id="home-campaign-sub">30 handcrafted levels</small></span></button>
+          <button class="btn big" data-go="daily"><span class="bi">📅</span><span><b>Daily Tree</b><small id="home-daily-sub">A new puzzle every day</small></span></button>
+          <button class="btn big" data-go="quick"><span class="bi">⚡</span><span><b>Quick Play</b><small>Co-op or Race with 1–8 players</small></span></button>
+          <button class="btn big ghost" data-go="howto"><span class="bi">📖</span><span><b>How to Play</b><small>Rules, powers &amp; tips</small></span></button>
+        </div>
+        <div class="home-foot">
+          <label class="name-field">Your name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+          <button class="chip-btn" id="toggle-sound" aria-pressed="true">🔊 Sound</button>
+          <button class="chip-btn" id="toggle-motion" aria-pressed="false">🌀 Reduce motion</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAMPAIGN -->
+    <section class="screen" id="screen-campaign" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2>Campaign</h2>
+        <div class="star-total" id="star-total">★ 0</div>
+      </header>
+      <div class="campaign" id="campaign-list"></div>
+    </section>
+
+    <!-- QUICK PLAY -->
+    <section class="screen" id="screen-quick" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2>Quick Play</h2>
+        <div></div>
+      </header>
+      <div class="setup" id="quick-setup"></div>
+    </section>
+
+    <!-- HOW TO -->
+    <section class="screen" id="screen-howto" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2>How to Play</h2>
+        <div></div>
+      </header>
+      <div class="howto" id="howto"></div>
+    </section>
+
+    <!-- GAME -->
+    <section class="screen game-screen" id="screen-game" hidden>
+      <svg id="board" class="board" role="img" aria-label="Word tree board"></svg>
+
+      <header class="hud-top">
+        <button class="icon-btn" id="btn-pause" aria-label="Pause">❚❚</button>
+        <div class="puzzle-title">
+          <div class="pt-words"><span id="hud-root">HARM</span><i>→</i><span id="hud-target" class="crown-word">FREE</span></div>
+          <div class="pt-meta" id="hud-meta">Co-op · Easy · Par 4</div>
+        </div>
+        <div class="timer" id="hud-timer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="t-bg"/><circle cx="18" cy="18" r="15.5" class="t-fg" id="timer-ring"/></svg><span id="timer-text">3:00</span></div>
+      </header>
+
+      <aside class="side" id="side">
+        <button class="side-toggle" id="side-toggle" aria-label="Toggle activity panel">☰</button>
+        <div class="side-inner">
+          <h3>Players</h3>
+          <ul class="players" id="players"></ul>
+          <h3>Activity</h3>
+          <ol class="feed" id="feed"></ol>
+        </div>
+      </aside>
+
+      <div class="zoom-ctrls">
+        <button class="icon-btn sm" id="zoom-in" aria-label="Zoom in">＋</button>
+        <button class="icon-btn sm" id="zoom-out" aria-label="Zoom out">－</button>
+        <button class="icon-btn sm on" id="zoom-fit" aria-label="Auto-fit the whole tree" title="Auto-fit (0)">⤢</button>
+      </div>
+
+      <footer class="dock" id="dock">
+        <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+        <div class="coach" id="coach" hidden></div>
+        <div class="dock-row">
+          <button class="from-chip" id="from-chip" title="Tab cycles between possible parent words">
+            <small>building from</small><b id="from-word">auto</b>
+          </button>
+          <label class="word-entry" id="word-entry">
+            <input id="word-input" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Type a word">
+            <span class="tiles" id="tiles"></span>
+          </label>
+          <button class="btn primary grow-btn" id="btn-grow">Grow ↵</button>
+        </div>
+        <div class="dock-status" id="dock-status">Type a word that changes one letter of any word on the tree.</div>
+        <div class="powers" id="powers"></div>
+      </footer>
+
+      <div class="countdown" id="countdown" hidden></div>
+    </section>
+
+    <!-- MODAL -->
+    <div class="modal-back" id="modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" id="modal-body"></div>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

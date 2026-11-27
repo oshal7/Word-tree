@@ -1,0 +1,123 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getDict } from '../js/dict.js';
+import { Game } from '../js/engine.js';
+import { Bot } from '../js/bots.js';
+import { ALL_LEVELS, generatePuzzle, dailyPuzzle, mulberry32 } from '../js/levels.js';
+
+function makeGame(extra = {}) {
+  let t = 0;
+  const clock = { now: () => t, advance: ms => { t += ms; } };
+  const g = new Game({
+    root: 'harm', target: 'free', mode: 'race', difficulty: 'medium', timeLimitMs: 60000, now: clock.now,
+    players: [
+      { id: 'a', name: 'A', powers: { hint: 1, leap: 1, prune: 1, freeze: 1, seed: 1 } },
+      { id: 'b', name: 'B', powers: { prune: 1, freeze: 1 } },
+    ],
+    ...extra,
+  });
+  g.start();
+  return { g, clock };
+}
+
+test('dictionary basics', () => {
+  const d = getDict(4);
+  assert.ok(d.isWord('harm') && d.isWord('free'));
+  assert.ok(d.neighbors('harm').includes('farm'));
+  assert.equal(d.shortestPath('cold', 'warm').length - 1, 4);
+});
+
+test('rules: one letter, same position, no repeats, real words', () => {
+  const { g } = makeGame();
+  const root = g.nodeByWord('harm');
+  assert.equal(g.addWord('a', root.id, 'farm').ok, true);
+  assert.match(g.addWord('a', root.id, 'farm').reason, /already/);
+  assert.match(g.addWord('a', root.id, 'zzzz').reason, /dictionary/);
+  assert.equal(g.addWord('a', root.id, 'mrah').ok, false); // anagram
+  assert.equal(g.addWord('a', root.id, 'free').ok, false); // too far
+  assert.match(g.addWord('a', null, 'hard').reason ?? 'ok', /ok/);
+});
+
+test('auto-parent picks a legal word anywhere on the tree', () => {
+  const { g } = makeGame();
+  g.addWord('a', null, 'hard');
+  const r = g.addWord('b', null, 'herd');
+  assert.ok(r.ok);
+  assert.equal(g.node(r.node.parentId).word, 'hard');
+});
+
+test('2-letter leap needs arming and is consumed', () => {
+  const { g } = makeGame();
+  assert.equal(g.addWord('a', null, 'hare').ok, true);
+  assert.equal(g.addWord('a', null, 'fire').ok, false);
+  g.armLeap('a');
+  const r = g.addWord('a', null, 'fire');
+  assert.ok(r.ok && r.node.leap);
+  assert.equal(g.player('a').powers.leap, 0);
+});
+
+test('win lights the path root → target', () => {
+  const { g } = makeGame();
+  for (const w of ['hard', 'herd', 'heed', 'feed', 'fled', 'flee', 'free']) assert.ok(g.addWord('a', null, w).ok, w);
+  assert.equal(g.status, 'won');
+  assert.deepEqual(g.winPath.map(n => n.word), ['harm', 'hard', 'herd', 'heed', 'feed', 'fled', 'flee', 'free']);
+  assert.equal(g.par, 7);
+});
+
+test('prune removes only rival unbranched tips; freeze blocks building', () => {
+  const { g, clock } = makeGame();
+  const farm = g.addWord('b', null, 'farm').node;
+  assert.equal(g.usePrune('a', farm.id).ok, true);
+  assert.equal(g.words.has('farm'), false);
+  const hard = g.addWord('b', null, 'hard').node;
+  assert.equal(g.useFreeze('b', hard.id).ok, true);
+  assert.equal(g.addWord('a', hard.id, 'herd').ok, false);
+  clock.advance(10001); g.tick();
+  assert.equal(g.addWord('a', hard.id, 'herd').ok, true);
+});
+
+test('timeout in race awards the closest branch', () => {
+  const { g, clock } = makeGame();
+  g.addWord('a', null, 'hard');
+  g.addWord('b', null, 'hare');
+  clock.advance(61000); g.tick();
+  assert.equal(g.status, 'timeout');
+  assert.ok(g.winner);
+});
+
+test('hint & seed point toward the crown', () => {
+  const { g } = makeGame({ mode: 'coop' });
+  const n = g.useHint('a');
+  assert.equal(n.word, 'harm');
+  const s = g.useSeed('a');
+  assert.ok(s && g.dict.isWord(s.word));
+});
+
+test('every campaign level is solvable with common words', () => {
+  for (const l of ALL_LEVELS) {
+    const d = getDict(l.root.length);
+    assert.equal(l.root.length, l.target.length, l.id);
+    assert.ok(d.isSmart(l.root) && d.isSmart(l.target), `${l.id} endpoints`);
+    assert.ok(d.shortestPath(l.root, l.target, { smartOnly: true }), `${l.id} solvable`);
+  }
+});
+
+test('generator + daily are deterministic and valid', () => {
+  for (const diff of ['easy', 'medium', 'hard']) {
+    const p = generatePuzzle(diff, mulberry32(42));
+    assert.ok(getDict(p.root.length).shortestPath(p.root, p.target));
+  }
+  assert.deepEqual(dailyPuzzle('2026-11-27'), dailyPuzzle('2026-11-27'));
+});
+
+test('bots can finish a co-op round on their own', () => {
+  let t = 0;
+  const g = new Game({
+    root: 'cold', target: 'warm', mode: 'coop', difficulty: 'easy', timeLimitMs: 600000, now: () => t, rng: mulberry32(7),
+    players: [{ id: 'x', name: 'X', isBot: true }, { id: 'y', name: 'Y', isBot: true }],
+  });
+  g.start();
+  const bots = [new Bot(g, 'x', 'expert'), new Bot(g, 'y', 'skilled')];
+  while (g.status === 'playing' && t < 600000) { t += 100; g.tick(); bots.forEach(b => b.update(t)); }
+  assert.equal(g.status, 'won');
+});

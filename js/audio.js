@@ -1,0 +1,44 @@
+// Small synthesized sound effects (no audio files needed).
+import { store } from './storage.js';
+
+let ctx = null;
+function ac() {
+  if (!ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = new C();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tone(freq, { dur = 0.12, type = 'sine', vol = 0.18, delay = 0, slide = 0 } = {}) {
+  if (!store.get().sound) return;
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+export const sfx = {
+  unlock: () => ac(),
+  place: (heat = 0) => { const f = SCALE[Math.min(SCALE.length - 1, Math.round(heat * 5))]; tone(f, { type: 'triangle', dur: 0.16, vol: 0.2 }); tone(f * 2, { dur: 0.08, vol: 0.05, delay: 0.02 }); },
+  other: () => tone(392, { type: 'sine', dur: 0.09, vol: 0.06 }),
+  reject: () => { tone(180, { type: 'square', dur: 0.12, vol: 0.06, slide: 0.7 }); },
+  hint: () => { tone(880, { dur: 0.25, vol: 0.1 }); tone(1318, { dur: 0.35, vol: 0.07, delay: 0.1 }); },
+  power: () => { tone(660, { type: 'triangle', dur: 0.1, vol: 0.12 }); tone(990, { type: 'triangle', dur: 0.14, vol: 0.1, delay: 0.07 }); },
+  prune: () => tone(300, { type: 'sawtooth', dur: 0.2, vol: 0.06, slide: 0.5 }),
+  tick: () => tone(1200, { dur: 0.03, vol: 0.05 }),
+  go: () => tone(784, { type: 'triangle', dur: 0.25, vol: 0.18 }),
+  count: () => tone(523, { type: 'triangle', dur: 0.12, vol: 0.12 }),
+  win: () => [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.35, vol: 0.16, delay: i * 0.09 })),
+  lose: () => [392, 349.2, 311.1, 261.6].forEach((f, i) => tone(f, { type: 'sine', dur: 0.3, vol: 0.12, delay: i * 0.12 })),
+};

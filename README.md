@@ -1,0 +1,87 @@
+# 🌳 Word Tree
+
+A fast, real-time word-connection game. Grow a **tree** of words from a **Root** word to a **Crown** word, one letter at a time. Unlike a classic word ladder, nobody waits in line: every word on the tree can sprout new branches, and everyone plays at once.
+
+```
+HARM ─┬─ HARD ── HERD ── HEED ── FEED ── FLED ── FLEE ── ♛ FREE
+      ├─ HARE
+      └─ FARM ── FIRM
+```
+
+## Play
+
+Open `index.html` through any static web server (ES modules don't load from `file://`):
+
+```bash
+npm start          # zero-dependency server → http://localhost:8080
+```
+
+You can also host the folder on **GitHub Pages** with the included workflow: go to *Settings → Pages → Source: GitHub Actions*. Every push to `main` is then tested and deployed.
+
+## Rules
+
+- Type a word that changes **exactly one letter, in the same position**, of **any** word on the tree (`HARM → HARD`, `HARM → FARM`).
+- It must be a real English word of the same length. No anagrams and no repeated words.
+- Any word can have many children, so the tree branches in parallel. Jump to another word whenever a branch stalls.
+- The round ends the moment someone attaches the Crown word. The winning path lights up from Root to Crown and is compared with the shortest possible path (par).
+
+### Modes
+| Mode | Goal |
+|---|---|
+| 🤝 **Co-op Swarm** | Everyone shares one tree and beats the countdown together. |
+| 🏁 **Branch Race** | Same canvas, colour-coded words. First to the Crown wins. You can hijack a rival's warm branch. If time runs out, the closest branch wins. |
+| 🧘 **Solo** | Just you, the clock and par. |
+
+### Feedback on the board
+- **Warmth**: dots above each word count letters already in the Crown's position; warmer words glow orange. Matching letters are underlined.
+- **Dead ends**: a word with no unused one-letter neighbours dims automatically.
+- **Live cursors**: each player's cursor sits on the word they're working from, so every action is visible before it happens.
+- **Activity feed**: every word, steal, prune, freeze and hint is logged. Click an entry to fly the camera to that word.
+- **Auto-zoom camera**: the board re-fits smoothly as the tree grows. Drag to pan, scroll or pinch to zoom, and double-click or `0` to re-fit. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
+
+### Powers
+| Key | Power | Effect |
+|---|---|---|
+| `1` | 💡 Hint Pulse | Highlights the most promising open word. |
+| `2` | ⤴ 2-Letter Leap | Your next word may change two letters. |
+| `3` | 🌱 Seed Drop | Reveals a stepping-stone word mid-board to build toward. |
+| `4` | ✂ Prune *(race)* | Removes a rival's unbranched tip word. |
+| `5` | ❄ Freeze *(race)* | Locks one of your words for 10s so nobody can build on it. |
+
+### Difficulty
+- **Easy**: 4-letter words with many routes. Warmth on. A free Leap sprouts after 15s with no growth.
+- **Medium**: 4-letter bridge puzzles with narrow bottlenecks. One Leap per round.
+- **Hard**: 5-letter words with warmth hidden.
+
+### Controls
+Just start typing. The word attaches to the selected word, or else automatically to the best matching word on the tree; the dock previews which one before you press **Enter**. `Tab` cycles the parent word and `Esc` clears. You can also tap or click words.
+
+## Content
+
+- **Campaign**: 30 handcrafted levels in 3 chapters (Seedling → Sapling → Ancient Grove). Each level teaches one idea (warmth, hints, co-op, racing, Leap, Seed Drop, Prune/Freeze) and has 3 stars: reach the Crown, finish within *par + slack* steps, and beat the clock.
+- **Daily Tree**: the same seeded puzzle for everyone each day, with a shareable emoji result.
+- **Quick Play**: pick a mode, difficulty, 1–8 players, bot skill and time limit, or enter your own Root/Crown pair.
+
+Bots (Sprout / Rookie / Skilled / Expert) stand in for other players. They know only everyday words, see a limited slice of the options each turn, take human-like thinking time, and telegraph their move with a cursor. Race bots also use Prune and Freeze.
+
+## Project layout
+
+```
+index.html            app shell
+css/style.css         theme, board and HUD styles (responsive)
+js/dict.js            dictionary, word graph, BFS (pure, Node-compatible)
+js/engine.js          game rules & state machine (pure, event-driven)
+js/bots.js            AI players
+js/board.js           SVG board: layout, camera, animations, cursors
+js/levels.js          campaign, puzzle generator, daily puzzle
+js/main.js            screens, HUD, input, results
+data/words.js         generated word lists (SCOWL-derived)
+scripts/build-words.mjs  regenerates data/words.js (npm run build:words)
+tests/                node:test suite (npm test)
+```
+
+`engine.js` has no DOM dependencies and takes an injectable clock and RNG, so the same rules can run on an authoritative server. That is the path to real online multiplayer (WebSocket rooms broadcasting engine events).
+
+## Word list
+
+`data/words.js` is generated from [SCOWL](http://wordlist.aspell.net/) via the `wordlist-english` package. It has three tiers: *core* (puzzle endpoints), *common* (bots, hints and par paths) and *extra* (rarer words players may still play). Offensive words are filtered. See `data/WORDLIST-LICENSE.txt`.

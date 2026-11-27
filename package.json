@@ -1,0 +1,15 @@
+{
+  "name": "word-tree",
+  "version": "1.0.0",
+  "description": "Word Tree — a real-time branching word-ladder game. Grow a tree of one-letter changes from the Root word to the Crown word.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "build:words": "node scripts/build-words.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "wordlist-english": "^1.2.1"
+  }
+}
