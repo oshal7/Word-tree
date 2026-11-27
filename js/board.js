@@ -20,13 +20,14 @@ function el(tag, attrs = {}, parent) {
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Board {
-  constructor(svg, game, { localId, colorOf, nameOf, onNodeClick, onBackgroundClick, getInsets, reducedMotion } = {}) {
+  constructor(svg, game, { localId, colorOf, nameOf, onNodeClick, onNodeInfo, onBackgroundClick, getInsets, reducedMotion } = {}) {
     this.svg = svg;
     this.game = game;
     this.localId = localId;
     this.colorOf = colorOf;
     this.nameOf = nameOf;
     this.onNodeClick = onNodeClick || (() => {});
+    this.onNodeInfo = onNodeInfo || (() => {});
     this.onBackgroundClick = onBackgroundClick || (() => {});
     this.getInsets = getInsets || (() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
     this.reducedMotion = !!reducedMotion;
@@ -508,11 +509,19 @@ export class Board {
     lock.textContent = '❄';
 
     g.addEventListener('click', (e) => {
-      if (this._dragMoved) return;
+      if (this._dragMoved || this._longPressed) { this._longPressed = false; return; }
       e.stopPropagation();
       const node = this.game.node(n.id);
       if (node) this.onNodeClick(node);
     });
+    // Long-press (touch) or right-click (mouse): show what the word means — information on demand.
+    let lp = null;
+    g.addEventListener('pointerdown', () => {
+      clearTimeout(lp);
+      lp = setTimeout(() => { if (!this._dragMoved) { this._longPressed = true; this.onNodeInfo(this.game.node(n.id)); } }, 480);
+    });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) g.addEventListener(ev, () => clearTimeout(lp));
+    g.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(lp); this.onNodeInfo(this.game.node(n.id)); });
 
     const view = { g, x: 0, y: 0, tx: 0, ty: 0, row: -1 };
     this.views.set(n.id, view);
@@ -547,6 +556,8 @@ export class Board {
     const t = el('text', { y: -CARD_H / 2 - 12, class: 'crown-label' }, g);
     t.textContent = '♛ CROWN';
     this.crown = { g, x: 0, y: -LEVEL_H * 1.5, tx: 0, ty: -LEVEL_H * 1.5 };
+    g.style.cursor = 'help';
+    g.addEventListener('click', (e) => { if (this._dragMoved) return; e.stopPropagation(); this.onNodeInfo({ word: this.game.target }); });
   }
 
   _snap() {

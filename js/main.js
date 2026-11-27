@@ -4,6 +4,7 @@ import { Board } from './board.js';
 import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS, WORD_LEVELS, weeklyTwist, RUN, runDifficulty } from './levels.js';
 import { getDict, hamming, matches } from './dict.js';
 import { store } from './storage.js';
+import { lookup, prefetchDefs, canSpeak, speak } from './defs.js';
 import { sfx, haptic } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,7 +28,7 @@ function show(id) {
   if (id === 'campaign') renderCampaign();
   if (id === 'quick') renderQuick();
   if (id === 'howto') renderHowTo();
-  if (id === 'duel') renderDuel();
+  if (id === 'duel') { duelStep = 1; renderDuel(); }
   if (id === 'daily') { show('home'); startDaily(); }
   if (id === 'run') { show('home'); startRun(); }
   if (id === 'twist') { show('home'); startTwist(); }
@@ -274,7 +275,7 @@ function finishRun(r) {
       <div class="score-line ${best ? 'best' : ''}"><div class="sc-main"><b>${run.score}</b><small>points${best ? ' · <span class="gold">NEW BEST!</span>' : prev ? ` · best ${prev}` : ''}</small></div>
         <div class="sc-bits"><span>🌳 ${run.solved} tree${run.solved === 1 ? '' : 's'} solved</span><span>🔥 Best combo ×${run.bestCombo}</span><span>🌉 ${run.bridges} bridges</span><span>✏️ ${run.words} words</span></div></div>
       ${nm?.path ? `<div class="near-miss">Last tree: <b>${up(g.root)} → ${up(g.target)}</b>. ${nm.d === 1 ? `<b>${up(nm.node.word)}</b> was one letter away!` : `From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}`}</div>` : ''}
-      <div class="modal-actions"><button class="btn ghost" id="r-menu">Menu</button><button class="btn ghost" id="r-view">View tree</button><button class="btn primary" id="r-run">Run again ▶</button></div>
+      <div class="modal-actions"><button class="btn ghost" id="r-menu" data-cancel>Menu <kbd class="k">Esc</kbd></button><button class="btn ghost" id="r-view">View tree</button><button class="btn primary" id="r-run" data-primary>Run again ▶ <kbd class="k">↵</kbd></button></div>
     </div>`, { dismissable: false });
     $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); show('home'); };
     $('#r-view').onclick = () => { closeModal(); showReviewBar(); };
@@ -306,26 +307,40 @@ const DUEL_OPPONENTS = [
 ];
 const duelCfg = { skill: 'rookie', difficulty: 'easy', seconds: 120, best: 3, ...(store.get().duelCfg || {}) };
 
+let duelStep = 1;
+/** Two steps: 1) pick your opponent, 2) match settings + Start (straight into round 1). */
 function renderDuel() {
   const rec = store.get().duel || {};
+  const el = $('#duel-setup');
+  if (duelStep === 1) {
+    el.innerHTML = `
+      <p class="step-label"><b>Step 1 of 2</b> · Choose your opponent</p>
+      <p class="intro-text">One bot, one tree, a ticking clock. First to the Crown takes the round.</p>
+      <div class="opp-grid">${DUEL_OPPONENTS.map(o => {
+        const r = rec[o.skill];
+        return `<button class="opp ${duelCfg.skill === o.skill ? 'on' : ''}" data-skill="${o.skill}" style="--c:${o.color}">
+          <i class="av">${o.name[0]}</i><b>${o.name}</b><small class="opp-skill">${BOT_SKILL[o.skill].label}</small>
+          <span class="opp-blurb">${o.blurb}</span><span class="opp-rec">${r ? `${r.w}W – ${r.l}L` : 'Not yet played'}</span></button>`;
+      }).join('')}</div>`;
+    for (const b of $$('.opp', el)) b.addEventListener('click', () => { duelCfg.skill = b.dataset.skill; saveDuelCfg(); duelStep = 2; renderDuel(); });
+    ($('.opp.on', el) || $('.opp', el))?.focus({ preventScroll: true });
+    return;
+  }
+  const o = DUEL_OPPONENTS.find(x => x.skill === duelCfg.skill) || DUEL_OPPONENTS[1];
+  const r = rec[o.skill];
   const seg = (name, opts, val) => `<div class="seg" data-name="${name}">${opts.map(([v, l, sub]) =>
     `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
-  $('#duel-setup').innerHTML = `
-    <p class="intro-text">Just you and one bot on a single tree. Each round is a fresh puzzle against the clock —
-      first to the Crown takes the round; if time runs out, the closest branch wins it.</p>
-    <div class="field"><label>Opponent</label><div class="opp-grid">${DUEL_OPPONENTS.map(o => {
-      const r = rec[o.skill];
-      return `<button class="opp ${duelCfg.skill === o.skill ? 'on' : ''}" data-skill="${o.skill}" style="--c:${o.color}">
-        <i class="av">${o.name[0]}</i><b>${o.name}</b><small class="opp-skill">${BOT_SKILL[o.skill].label}</small>
-        <span class="opp-blurb">${o.blurb}</span><span class="opp-rec">${r ? `${r.w}W – ${r.l}L` : 'Not yet played'}</span></button>`;
-    }).join('')}</div></div>
+  el.innerHTML = `
+    <p class="step-label"><b>Step 2 of 2</b> · Match settings</p>
+    <div class="opp-chosen" style="--c:${o.color}"><i class="av">${o.name[0]}</i>
+      <div><b>vs ${o.name}</b><small>${BOT_SKILL[o.skill].label} · ${r ? `${r.w}W – ${r.l}L` : 'first duel'}</small></div>
+      <button class="btn ghost" id="duel-change">Change <kbd class="k">Esc</kbd></button></div>
     <div class="field" id="d-vocab"></div>
     <div class="field"><label>Puzzle</label>${seg('difficulty', [['easy', 'Easy', '4 letters'], ['medium', 'Medium', '4 · bottlenecks'], ['hard', 'Hard', '5 letters']], duelCfg.difficulty)}</div>
     <div class="field"><label>Round timer</label>${seg('seconds', [[60, '1 min'], [90, '1:30'], [120, '2 min'], [180, '3 min']], duelCfg.seconds)}</div>
     <div class="field"><label>Series</label>${seg('best', [[1, 'Single round'], [3, 'Best of 3'], [5, 'Best of 5']], duelCfg.best)}</div>
-    <button class="btn big primary start-btn" id="duel-start">⚔️ Start the Duel</button>`;
-  for (const b of $$('.opp')) b.addEventListener('click', () => { duelCfg.skill = b.dataset.skill; saveDuelCfg(); renderDuel(); });
-  for (const sg of $$('.seg[data-name]', $('#duel-setup'))) {
+    <button class="btn big primary start-btn" id="duel-start">⚔️ Start duel <kbd class="k">↵</kbd></button>`;
+  for (const sg of $$('.seg[data-name]', el)) {
     sg.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       duelCfg[sg.dataset.name] = sg.dataset.name === 'difficulty' ? b.dataset.v : Number(b.dataset.v);
@@ -333,6 +348,7 @@ function renderDuel() {
     });
   }
   vocabPicker($('#d-vocab'), renderDuel);
+  $('#duel-change').addEventListener('click', () => { duelStep = 1; renderDuel(); });
   $('#duel-start').addEventListener('click', () => startDuel());
 }
 function saveDuelCfg() { store.set({ duelCfg: { ...duelCfg } }); }
@@ -343,12 +359,14 @@ function startDuel(series) {
   series.round++;
   const { root, target } = generatePuzzle(duelCfg.difficulty, Math.random, vocab());
   const leap = duelCfg.difficulty === 'easy' ? 0 : 1;
-  openIntro({
+  // No extra confirmation: settings were chosen in step 2, so go straight into the round.
+  startRound({
     kind: 'duel', name: 'Bot Duel', root, target, mode: 'race', difficulty: duelCfg.difficulty,
     bots: [{ skill: opp.skill, name: opp.name, color: opp.color }],
     powers: { hint: 1, leap, prune: 1, freeze: 1 }, time: duelCfg.seconds, series,
-    intro: series.best === 1 ? `One round, winner takes all. Beat ${opp.name} to the Crown!` : `First to ${series.need} round wins takes the duel.`,
   });
+  runBanner(series.best === 1 ? `<b>vs ${esc(opp.name)}</b><small>One round · winner takes all</small>`
+    : `<b>Round ${series.round}</b><small>You ${series.you}–${series.bot} ${esc(opp.name)} · first to ${series.need}</small>`);
 }
 
 function duelScoreboard(spec, lastWinner) {
@@ -450,6 +468,39 @@ function openModal(html, { onClose, dismissable = true } = {}) {
 }
 function closeModal() { $('#modal').hidden = true; $('#modal-body').innerHTML = ''; }
 
+// ---------- keyboard: every dialog and screen works without a mouse ----------
+// Dialogs: Enter = the highlighted (primary) button, Esc = back/close. Screens: Esc = back.
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const modalOpen = !$('#modal').hidden;
+  const tag = document.activeElement?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+  if (modalOpen) {
+    const body = $('#modal-body');
+    // Handled keys stop here so the game underneath doesn't also react (e.g. Esc re-pausing).
+    const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Enter' && !(tag === 'BUTTON' && body.contains(document.activeElement)) && !typing) {
+      const p = body.querySelector('[data-primary]'); if (p) { done(); p.click(); }
+    } else if (e.key === 'Escape') {
+      done();
+      const c = body.querySelector('[data-cancel]');
+      if (c) c.click(); else { $('#modal').click(); }
+    } else if ((e.key === 'r' || e.key === 'R') && $('#p-restart')) { done(); $('#p-restart').click(); }
+    else if ((e.key === 'q' || e.key === 'Q') && $('#p-quit')) { done(); $('#p-quit').click(); }
+    return;
+  }
+  const screen = document.body.dataset.screen;
+  if (screen === 'game' || screen === 'home') return; // the game has its own keys; home uses Tab + Enter
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (screen === 'duel' && duelStep === 2) { duelStep = 1; renderDuel(); return; }
+    show('home');
+  } else if (e.key === 'Enter' && !typing && !(tag === 'BUTTON' || tag === 'SUMMARY')) {
+    const start = { quick: '#q-start', duel: '#duel-start' }[screen];
+    if (start && $(start)) { e.preventDefault(); $(start).click(); }
+  }
+});
+
 function openLevelIntro(level) {
   openIntro({ ...level, kind: 'campaign', levelIndex: ALL_LEVELS.findIndex(l => l.id === level.id) });
 }
@@ -484,8 +535,8 @@ function openIntro(spec) {
       </div>
       <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span>${spec.twist ? `<span>${{ blitz: '⚡ Blitz', fog: '🌫 Fog', lock: `🔒 Letter ${(spec.lockPos ?? 0) + 1} locked` }[spec.twist]}</span>` : ''}<span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
       <div class="modal-actions">
-        <button class="btn ghost" id="intro-back">Back</button>
-        <button class="btn primary big" id="intro-go">Play ▶</button>
+        <button class="btn ghost" id="intro-back" data-cancel>Back <kbd class="k">Esc</kbd></button>
+        <button class="btn primary big" id="intro-go" data-primary>Play ▶ <kbd class="k">↵</kbd></button>
       </div>
     </div>`);
   $('#intro-back').onclick = () => {
@@ -556,6 +607,7 @@ function startRound(spec) {
     colorOf: id => game.player(id)?.color || '#ccc',
     nameOf: id => game.player(id)?.name || '?',
     onNodeClick: onNodeClick,
+    onNodeInfo: (node) => node && showMeaning(node.word),
     onBackgroundClick: () => { if (r.targeting) setTargeting(null); },
     getInsets: boardInsets,
     reducedMotion: store.get().reducedMotion,
@@ -573,6 +625,7 @@ function startRound(spec) {
   // No countdown overlay: the round starts right away from the Root, which is pre-selected.
   game.start();
   sfx.go();
+  setTimeout(prefetchDefs, 2500); // warm the dictionary in the background
   select([...game.nodes.values()].find(n => n.isRoot).id);
   feed(`<b>${up(spec.root)}</b> planted. Reach <b class="gold">${up(spec.target)}</b>!`, '#c9a27e', '🌱');
   ticker(`🌱 Grow from <b>${up(spec.root)}</b> to <b class="gold">${up(spec.target)}</b>`, '#c9a27e');
@@ -631,6 +684,7 @@ function endRoundCleanup() {
   cancelAnimationFrame(r.raf);
   r.board.destroy();
   $('#coach').hidden = true;
+  hideMeaning();
   round = null;
 }
 
@@ -657,7 +711,7 @@ function bindGameEvents(r) {
       ticker(msg, '#ffd76a', 'hot');
     }
     // Momentum: keep building from the word you just placed.
-    if (isYou) select(node.id);
+    if (isYou) { select(node.id); hideMeaning(); }
     renderPlayers(); renderPowers(); updateInput();
   });
   g.on('reject', ({ playerId }) => {
@@ -822,6 +876,55 @@ function renderCombo() {
   $('#combo-bar').style.transform = `scaleX(${left.toFixed(3)})`;
   el.dataset.level = Math.min(me.combo, 5);
 }
+
+// ---------- dictionary: meanings on demand ----------
+/** HTML for a word's meaning (shared by the in-game card and the results page). */
+async function meaningHtml(word) {
+  let e;
+  try { e = await lookup(word); } catch { return `<p class="wc-none">Couldn't load the dictionary. Try again in a moment.</p>`; }
+  const head = `<div class="wc-head"><b class="wc-word">${up(word)}</b>${canSpeak() ? `<button class="wc-say" data-say="${esc(word)}" aria-label="Say it">🔊</button>` : ''}
+    ${e.base ? `<span class="wc-base">form of <button class="wc-link" data-word="${esc(e.base)}">${up(e.base)}</button></span>` : ''}</div>`;
+  if (!e.senses.length) return head + `<p class="wc-none">No meaning available for this word yet.</p>`;
+  return head + `<ol class="wc-senses">${e.senses.map((s, i) => `<li class="${i >= 2 ? 'more' : ''}"><i>${esc(s.pos)}</i> ${esc(s.def)}${s.ex ? `<span class="wc-ex">“${esc(s.ex)}”</span>` : ''}</li>`).join('')}</ol>
+    ${e.senses.length > 2 ? '<button class="wc-more">More meanings</button>' : ''}`;
+}
+function wireMeaning(el) {
+  el.onclick = (ev) => {
+    const say = ev.target.closest('[data-say]'); if (say) { speak(say.dataset.say); return; }
+    const link = ev.target.closest('[data-word]'); if (link) { fillMeaning(el, link.dataset.word); return; }
+    if (ev.target.closest('.wc-more')) { el.classList.add('show-more'); ev.target.closest('.wc-more').remove(); }
+    if (ev.target.closest('.wc-close')) hideMeaning();
+  };
+}
+async function fillMeaning(el, word) {
+  el.classList.remove('show-more');
+  el.dataset.word = word;
+  el.innerHTML = `<div class="wc-head"><b class="wc-word">${up(word)}</b></div><p class="wc-none">Looking it up…</p>`;
+  const html = await meaningHtml(word);
+  if (el.dataset.word !== word) return; // a newer lookup replaced this one
+  el.innerHTML = html + (el.id === 'word-card' ? '<button class="icon-btn sm wc-close" aria-label="Close meaning">✕</button>' : '');
+}
+/** In-game card above the tiles. Doesn't pause the round; closes on ✕, Esc, or your next word. */
+function showMeaning(word) {
+  const c = $('#word-card');
+  if (!c.hidden && c.dataset.word === word) { hideMeaning(); return; } // tap again to close
+  c.hidden = false;
+  wireMeaning(c);
+  fillMeaning(c, word).then(refitSoon);
+  refitSoon();
+}
+function hideMeaning() {
+  const c = $('#word-card');
+  if (c && !c.hidden) { c.hidden = true; c.dataset.word = ''; refitSoon(); }
+}
+/** The dock changed height: keep the whole tree visible above it. */
+function refitSoon() { setTimeout(() => { if (round?.board.autoFit) round.board.fit(); }, 40); }
+$('#btn-meaning').addEventListener('click', () => {
+  const r = round; if (!r) return;
+  const sel = r.selected && r.game.node(r.selected);
+  const word = r.typed.length === r.game.len ? r.typed : sel?.word;
+  if (word) showMeaning(word);
+});
 
 // ---------- selection & input ----------
 // You always build from a selected word (the Root at first, then the word you last placed).
@@ -1012,10 +1115,13 @@ function cycleParent() {
   r.board.focusNode(next.id, { keepAuto: true });
 }
 
+/** Esc peels back one layer at a time: power → typing → meaning card → pause menu. */
 function escape() {
   const r = round;
   if (r.targeting) setTargeting(null);
-  else { r.typed = ''; r.swapPos = null; updateInput(); }
+  else if (r.typed || r.swapPos != null) { r.typed = ''; r.swapPos = null; updateInput(); }
+  else if (!$('#word-card').hidden) hideMeaning();
+  else pause();
 }
 
 // Physical keyboard (laptops, tablets with keyboards). Nothing to focus: just type.
@@ -1029,6 +1135,7 @@ document.addEventListener('keydown', (e) => {
     case 'Backspace': e.preventDefault(); backspace(); break;
     case 'Enter': e.preventDefault(); submit(); break;
     case 'Escape': escape(); break;
+    case '?': $('#btn-meaning').click(); break;
     case 'Tab': e.preventDefault(); cycleParent(); break;
     case 'ArrowLeft': case 'ArrowRight': {
       e.preventDefault();
@@ -1139,7 +1246,7 @@ function pause() {
   const r = round; if (!r || r.game.isOver()) return;
   r.clock.pause();
   openModal(`<div class="pause"><h2>Paused</h2><p class="muted">${up(r.spec.root)} → ${up(r.spec.target)} · ${fmt(r.game.remaining)} left</p>
-    <div class="modal-actions col"><button class="btn primary big" id="p-resume">Resume</button><button class="btn" id="p-restart">Restart</button><button class="btn ghost" id="p-quit">Quit to menu</button></div></div>`,
+    <div class="modal-actions col"><button class="btn primary big" id="p-resume" data-primary data-cancel>Resume <kbd class="k">Esc</kbd></button><button class="btn" id="p-restart">Restart <kbd class="k">R</kbd></button><button class="btn ghost" id="p-quit">Quit to menu <kbd class="k">Q</kbd></button></div></div>`,
   { onClose: () => r.clock.resume() });
   $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); };
   $('#p-restart').onclick = () => { closeModal(); startRound(r.spec); };
@@ -1188,8 +1295,8 @@ function finishRound() {
     if (nm && nm.path) {
       const secs = Math.round(nm.openFor / 1000);
       missHtml = nm.d === 1
-        ? `<div class="near-miss">😮 <b>So close!</b> <b>${up(nm.node.word)}</b> was one letter from <b>${up(g.target)}</b> for ${secs}s.</div>`
-        : `<div class="near-miss">The tree got within <b>${nm.d} steps</b>. From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}</div>`;
+        ? `<p class="near-miss">😮 So close! <b>${up(nm.node.word)}</b> was one letter from <b>${up(g.target)}</b> for ${secs}s.</p>`
+        : `<p class="near-miss">The tree got within <b>${nm.d} steps</b>. From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}</p>`;
     }
   }
 
@@ -1230,54 +1337,92 @@ function finishRound() {
     : g.mode === 'race' && g.winner ? (g.winner.id === 'you' ? 'Time! Your branch was closest' : `Time! ${esc(g.winner.name)} got closest`)
     : 'Time\'s up!';
   const emoji = youWon ? '🏆' : won ? '🥈' : g.winner?.id === 'you' ? '🥇' : '🍂';
-  const chain = (nodes) => nodes.map(n => `<span class="chain-w" style="--c:${n.owner ? g.player(n.owner).color : n.isRoot ? '#c9a27e' : '#ffd76a'}">${up(n.word)}</span>`).join('<i>›</i>');
-  const parChain = g.parPath.map((w, i) => `<span class="chain-w par ${i === 0 ? 'r' : i === g.parPath.length - 1 ? 'c' : ''}">${up(w)}</span>`).join('<i>›</i>');
+  // Words are buttons: tap/click any of them to see what it means (information on demand).
+  const wordBtn = (w, color, cls = '') => `<button class="chain-w ${cls}" data-word="${esc(w)}" style="--c:${color}">${up(w)}</button>`;
+  const chain = (nodes) => nodes.map(n => wordBtn(n.word, n.owner ? g.player(n.owner).color : n.isRoot ? '#c9a27e' : '#ffd76a')).join('<i>›</i>');
+  const plainChain = (words) => words.map((w, i) => wordBtn(w, '', `par ${i === 0 ? 'r' : i === words.length - 1 ? 'c' : ''}`)).join('<i>›</i>');
   const contrib = g.players.filter(p => p.placed || !p.isBot).sort((a, b) => b.placed - a.placed)
     .map(p => `<span class="pl" style="--c:${p.color}"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i>${esc(p.name)} <b>${p.placed}</b></span>`).join('');
   const onPath = won ? g.winPath.filter(n => n.owner === 'you').length : 0;
   const next = spec.kind === 'campaign' ? nextLevel(spec.id) : null;
+  // One line that sums the round up (the near-miss replaces it when you lost).
+  const summary = won
+    ? `${steps} steps${g.winPath.some(n => n.leap) ? ' (with Leap)' : ''} · par ${g.par} · ${fmt(timeMs)}`
+    : missHtml ? '' : `The tree grew ${g.nodes.size} words · par ${g.par}`;
+
+  // Actions: exactly one primary (Enter), one way back (Esc), the rest secondary.
+  const back = { id: 'r-menu', label: spec.kind === 'campaign' ? 'Levels' : 'Menu', cancel: true, fn: () => { closeModal(); endRoundCleanup(); show(spec.kind === 'campaign' ? 'campaign' : 'home'); } };
+  const retry = { id: 'r-retry', label: spec.kind === 'quick' ? 'Same puzzle' : 'Try again', fn: () => { closeModal(); startRound(spec); } };
+  const view = { id: 'r-view', label: 'View tree', fn: () => { closeModal(); showReviewBar(); } };
+  const share = shareText && { id: 'r-share', label: 'Share 📋', fn: async () => {
+    try { await navigator.clipboard.writeText(shareText); $('#r-share').textContent = 'Copied ✓'; } catch { $('#r-share').textContent = 'Copy failed'; }
+  } };
+  let primary, secondary;
+  if (spec.kind === 'duel') {
+    primary = { id: 'r-duel', label: duelOver ? 'Rematch ▶' : `Round ${spec.series.round + 1} ▶`, fn: () => { closeModal(); duelOver ? startDuel() : startDuel(spec.series); } };
+    secondary = [view, back];
+  } else if (spec.kind === 'campaign' && next && stars) {
+    primary = { id: 'r-next', label: 'Next level ▶', fn: () => { closeModal(); openLevelIntro(next); } };
+    secondary = [retry, view, back];
+  } else if (spec.kind === 'quick') {
+    primary = { id: 'r-new', label: 'New puzzle ▶', fn: () => { closeModal(); startQuick(); } };
+    secondary = [retry, view, back];
+  } else if (share) {
+    primary = { ...share, label: 'Share result 📋' };
+    secondary = [retry, view, back];
+  } else {
+    primary = { ...retry, label: 'Try again ▶' };
+    secondary = [view, back];
+  }
+  const btn = (a, cls) => `<button class="btn ${cls}" id="${a.id}" ${a === primary ? 'data-primary' : ''} ${a.cancel ? 'data-cancel' : ''}>${a.label}${a === primary ? '<kbd class="k">↵</kbd>' : a.cancel ? '<kbd class="k">Esc</kbd>' : ''}</button>`;
+  const levelPath = g.vocabLevel !== 'advanced' && g.levelPath && g.levelPath.length > g.parPath.length ? g.levelPath : null;
 
   r.showResults = () => {
     if (round !== r) return;
     openModal(`
     <div class="results ${youWon ? 'win' : 'lose'}">
-      <div class="res-emoji">${duelOver ? (spec.series.you > spec.series.bot ? '👑' : '🤖') : emoji}</div>
-      <h2>${duelOver ? duelTitle : title}</h2>
-      ${duelOver ? `<p class="muted">${title}</p>` : ''}
+      <div class="res-top">
+        <div class="res-emoji">${duelOver ? (spec.series.you > spec.series.bot ? '👑' : '🤖') : emoji}</div>
+        <h2>${duelOver ? duelTitle : title}</h2>
+        ${summary ? `<p class="res-sub">${summary}</p>` : ''}${missHtml}
+      </div>
       ${starList}${duelHtml}
-      ${scoreHtml}${missHtml}
-      <div class="res-stats">
-        <div><b>${won ? steps : '—'}</b><small>path steps${won && g.winPath.some(n => n.leap) ? ' (with Leap)' : ''}</small></div>
-        <div><b>${g.par}</b><small>par</small></div>
-        <div><b>${fmt(timeMs)}</b><small>time</small></div>
-        <div><b>${g.nodes.size}</b><small>words on tree</small></div>
+      <div class="res-score ${newBest ? 'best' : ''}">
+        <b>${me.score}</b><span>points</span>${newBest ? '<em class="best-pill">NEW BEST</em>' : prevBest ? `<small>best ${prevBest}</small>` : ''}
+        <div class="sc-bits">${me.bestCombo > 1 ? `<span>🔥 ×${me.bestCombo} combo</span>` : ''}${me.bridges ? `<span>🌉 ${me.bridges} bridge${me.bridges === 1 ? '' : 's'}</span>` : ''}${me.steals ? `<span>🦊 ${me.steals} steal${me.steals === 1 ? '' : 's'}</span>` : ''}</div>
       </div>
-      ${g.winPath?.length ? `<h4>${won ? 'Winning path' : 'Closest branch'}</h4><div class="chain">${chain(g.winPath)}</div>` : ''}
-      <h4>Shortest possible path</h4><div class="chain">${parChain}</div>
-      ${g.vocabLevel !== 'advanced' && g.levelPath && g.levelPath.length > g.parPath.length ? `<h4>Using only ${WORD_LEVELS[g.vocabLevel].label.toLowerCase()} words · ${g.levelPath.length - 1} steps</h4><div class="chain">${g.levelPath.map((w, i) => `<span class="chain-w par ${i === 0 ? 'r' : i === g.levelPath.length - 1 ? 'c' : ''}">${up(w)}</span>`).join('<i>›</i>')}</div>` : ''}
-      ${won && g.mode !== 'race' && g.players.length > 1 ? `<p class="muted">You placed ${onPath} of the ${steps} words on the winning path.</p>` : ''}
-      <h4>Words placed</h4><div class="intro-players">${contrib}</div>
+      <div class="res-actions">
+        ${btn(primary, 'primary big')}
+        <div class="res-secondary">${secondary.map(a => btn(a, 'ghost')).join('')}</div>
+      </div>
+      ${g.winPath?.length ? `<section class="res-words">
+        <h4>${won ? 'Winning path' : 'Closest branch'} <span>· tap a word for its meaning</span></h4>
+        <div class="chain">${chain(g.winPath)}</div>
+        <div class="res-meaning" hidden></div>
+      </section>` : ''}
+      <details class="res-more"><summary>More details</summary>
+        <h4>Shortest possible path · ${g.par} steps</h4><div class="chain">${plainChain(g.parPath)}</div>
+        ${levelPath ? `<h4>Using only ${WORD_LEVELS[g.vocabLevel].label.toLowerCase()} words · ${levelPath.length - 1} steps</h4><div class="chain">${plainChain(levelPath)}</div>` : ''}
+        <h4>Words placed · ${g.nodes.size} on the tree</h4><div class="intro-players">${contrib}</div>
+        ${won && g.mode !== 'race' && g.players.length > 1 ? `<p class="muted">You placed ${onPath} of the ${steps} words on the winning path.</p>` : ''}
+        <div class="res-meaning" hidden></div>
+      </details>
       ${spec.kind === 'campaign' && youWon && !next ? '<p class="gold big-msg">🌳 You conquered the Ancient Grove! Try Hard Quick Play or the Daily Tree next.</p>' : ''}
-      <div class="modal-actions">
-        <button class="btn ghost" id="r-menu">${spec.kind === 'campaign' ? 'Levels' : 'Menu'}</button>
-        <button class="btn ghost" id="r-view">View tree</button>
-        ${shareText ? '<button class="btn" id="r-share">Share 📋</button>' : ''}
-        ${spec.kind === 'duel' ? '' : `<button class="btn" id="r-retry">${spec.kind === 'quick' ? 'Same puzzle' : 'Retry'}</button>`}
-        ${next && stars ? '<button class="btn primary" id="r-next">Next level ▶</button>' : spec.kind === 'quick' ? '<button class="btn primary" id="r-new">New puzzle ▶</button>' : ''}
-        ${spec.kind === 'duel' ? `<button class="btn primary" id="r-duel">${duelOver ? 'Rematch ▶' : `Round ${spec.series.round + 1} ▶`}</button>` : ''}
-      </div>
     </div>`, { dismissable: false });
-    $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); show(spec.kind === 'campaign' ? 'campaign' : 'home'); };
-    autoAdvance($('#r-duel') || $('#r-new') || $('#r-next'));
-    if ($('#r-retry')) $('#r-retry').onclick = () => { closeModal(); startRound(spec); };
-    if ($('#r-duel')) $('#r-duel').onclick = () => { closeModal(); duelOver ? startDuel() : startDuel(spec.series); };
-    $('#r-view').onclick = () => { closeModal(); showReviewBar(); };
-    if ($('#r-next')) $('#r-next').onclick = () => { closeModal(); openLevelIntro(next); };
-    if ($('#r-new')) $('#r-new').onclick = () => { closeModal(); startQuick(); };
-    if ($('#r-share')) $('#r-share').onclick = async () => {
-      try { await navigator.clipboard.writeText(shareText); $('#r-share').textContent = 'Copied ✓'; }
-      catch { $('#r-share').textContent = 'Copy failed'; }
-    };
+    for (const a of [primary, ...secondary]) $('#' + a.id).onclick = a.fn;
+    // Inline meanings: tap a word → its meaning opens right under that list; tap again to close.
+    for (const box of $$('.results .chain')) {
+      box.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-word]'); if (!b) return;
+        const panel = box.parentElement.querySelector('.res-meaning');
+        const same = panel.dataset.word === b.dataset.word && !panel.hidden;
+        $$('.results .chain-w.on').forEach(x => x.classList.remove('on'));
+        if (same) { panel.hidden = true; panel.dataset.word = ''; return; }
+        b.classList.add('on');
+        panel.hidden = false; wireMeaning(panel); fillMeaning(panel, b.dataset.word);
+      });
+    }
+    if (primary.id !== 'r-share') autoAdvance($('#' + primary.id));
   };
   setTimeout(r.showResults, won ? 1400 : 900);
 }
