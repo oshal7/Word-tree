@@ -3,8 +3,8 @@
 Package name: `io.github.oshal7.wordtree` (from `capacitor.config.json`). It can't be changed after the first upload.
 Privacy policy URL: `https://oshal7.github.io/Word-tree/privacy.html` (deployed with the web build).
 
-These answers are correct for the current build: offline, bots only, no ads, no analytics, no purchases.
-**Re-check them before shipping online multiplayer, ads, analytics or purchases.**
+These answers are correct for the current build: offline solo modes plus optional **peer-to-peer online rooms** (Play with Friends), no ads, no analytics, no purchases.
+**Re-check them before adding a game server, chat, ads, analytics or purchases.**
 
 ---
 
@@ -23,20 +23,22 @@ These answers are correct for the current build: offline, bots only, no ads, no 
 ## App content → Data safety
 | Question | Answer |
 |---|---|
-| Does your app collect or share any of the required user data types? | **No** |
+| Does your app collect or share any of the required user data types? | **No** (see note) |
 | Is all of the user data collected by your app encrypted in transit? | Not applicable (no data collected) |
-| Do you provide a way for users to request that their data is deleted? | Not applicable. Progress is stored only on the device; uninstalling deletes it. |
+| Do you provide a way for users to request that their data is deleted? | Not applicable. Progress is stored only on the device; uninstalling deletes it; room data disappears when the room closes. |
 
 Result shown on the store: **"No data collected · No data shared with third parties."**
 
-Why this is accurate: progress, settings and scores are stored in WebView `localStorage` on the device and never transmitted. The app makes no network calls during play. The VIBRATE permission (from `@capacitor/haptics`) does not count as user data.
+Why this is accurate: progress, settings and scores are stored in WebView `localStorage` on the device. In **Play with Friends**, the display name and moves go *directly* to the other players the user chose to play with (peer-to-peer WebRTC); the developer never receives or stores them. Google's Data safety guidance exempts data sent to other users at the user's direction. The PeerJS matchmaking service only handles the room code and connection metadata (IP) to connect the devices, and stores nothing.
+**Review note:** if a reviewer disagrees, the conservative answer is "Data shared: App activity → Other user-generated content (display name, moves) · purpose: App functionality · not stored". The VIBRATE permission doesn't count as user data.
 
 ## App content → Content rating (IARC questionnaire)
 - Category: **Game** (Puzzle/Word)
 - Violence, fear, sexuality, gambling, drugs, crude humour: **No**
 - Language: **No profanity.** The dictionary filters slurs and explicit vulgarities (`scripts/build-words.mjs`). Bots never play words from the soft-filter list.
-- Users can interact or exchange information: **No** (opponents are on-device bots)
+- Users can interact or exchange information: **Yes**. Online rooms show other players' chosen display names and their moves. There is **no chat**, and rooms are private and invite-only (code).
 - Shares user location: **No** · Digital purchases: **No** · Unrestricted internet: **No**
+- IARC adds an **"Users Interact"** notice to the rating; the age rating itself stays Everyone / PEGI 3.
 
 Expected rating: **Everyone / PEGI 3 / USK 0**
 

@@ -160,6 +160,40 @@ kbd {
 .vocab-pick > label { text-align: center; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; }
 .vocab-seg button small { font-size: .7rem; }
 
+/* ---------- online rooms ---------- */
+.online-btn .bi { filter: drop-shadow(0 0 8px rgba(124, 200, 255, .5)); }
+.online-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 14px; }
+.online-card h3 { margin: 0; font-family: var(--display); font-weight: 600; }
+.online-err { text-align: center; }
+.name-input, .code-input { width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; color: var(--text); font: inherit; font-weight: 800; }
+.name-input.err, .code-input.err { border-color: var(--coral); }
+.join-row { display: flex; gap: 8px; }
+.code-input { flex: 1; min-width: 0; font-family: var(--display); font-size: 1.5rem; letter-spacing: .35em; text-transform: uppercase; text-align: center; }
+.room-code { text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+.room-code small { color: var(--muted); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; font-size: .72rem; }
+.room-code b { display: flex; justify-content: center; gap: 6px; margin: 8px 0 12px; }
+.room-code b i { font-style: normal; width: 44px; height: 54px; display: grid; place-items: center; border-radius: 11px; background: var(--card); color: var(--ink); font-family: var(--display); font-size: 1.8rem; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15); }
+.room-share { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.room-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.room-chips span { padding: 5px 11px; border-radius: 99px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-weight: 700; font-size: .85rem; }
+.room-h { margin: 4px 0 0; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.room-h span { float: right; }
+.room-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.room-players li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border-left: 3px solid var(--c, var(--line)); }
+.room-players li b { flex: 1; }
+.room-players li b small { color: var(--muted); font-weight: 700; }
+.room-players li > small { color: var(--muted); font-weight: 700; }
+.room-players li.empty { color: var(--muted); border-left-style: dashed; }
+.room-players .av { flex: none; }
+.room-players li.empty .av { background: rgba(255, 255, 255, .08); color: var(--muted); }
+.room-players .wins { color: var(--gold); font-weight: 800; }
+.room-status { text-align: center; color: var(--muted); font-weight: 700; margin: 0; }
+.room-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.online-busy { display: grid; justify-items: center; gap: 14px; padding: 40px 0; color: var(--muted); font-weight: 700; }
+.spinner { width: 38px; height: 38px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .15); border-top-color: var(--mint); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.res-wait { text-align: center; margin: 8px 0 0; font-size: .88rem; }
+
 /* ---------- bot duel ---------- */
 .duel-btn .bi { filter: drop-shadow(0 0 8px rgba(255, 107, 107, .5)); }
 .opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }

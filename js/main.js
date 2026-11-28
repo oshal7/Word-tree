@@ -5,6 +5,8 @@ import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle
 import { getDict, hamming, matches } from './dict.js';
 import { store } from './storage.js';
 import { lookup, prefetchDefs, canSpeak, speak } from './defs.js';
+import { HostRoom, GuestRoom, cleanCode } from './net.js';
+import { snapshot, applySnapshot, trackEffects } from './netgame.js';
 import { sfx, haptic } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -29,6 +31,7 @@ function show(id) {
   if (id === 'quick') renderQuick();
   if (id === 'howto') renderHowTo();
   if (id === 'duel') { duelStep = 1; renderDuel(); }
+  if (id === 'online') renderOnline();
   if (id === 'daily') { show('home'); startDaily(); }
   if (id === 'run') { show('home'); startRun(); }
   if (id === 'twist') { show('home'); startTwist(); }
@@ -298,6 +301,232 @@ function taunt(player, kind, chance = 1) {
   ticker(`<b style="color:${player.color}">${esc(player.name)}:</b> “${esc(lines[Math.floor(Math.random() * lines.length)])}”`, player.color);
 }
 
+// ---------- online multiplayer (rooms) ----------
+// Host-authoritative: the host's device runs the real Game; guests mirror it (js/netgame.js) and send
+// their moves as intents. Transport: peer-to-peer WebRTC rooms (js/net.js).
+const ONLINE_DIFF = { easy: 'Easy', medium: 'Moderate', hard: 'Very difficult' };
+const PUBLIC_URL = 'https://oshal7.github.io/Word-tree/';
+let room = null; // { role: 'host'|'guest', net, lobby, me: gid, error, busy }
+const onlineCfg = { mode: 'race', difficulty: 'easy', timer: true, minutes: 3, max: 4, ...(store.get().onlineCfg || {}) };
+const isGuest = () => room?.role === 'guest' && round?.spec.kind === 'online';
+const inOnlineRound = () => !!room && round?.spec.kind === 'online';
+
+function inviteLink(code) {
+  const http = /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname);
+  return `${http ? location.origin + location.pathname : PUBLIC_URL}?room=${code}`;
+}
+
+function renderOnline() {
+  const el = $('#online-body');
+  if (!room?.lobby) { renderOnlineSetup(el); return; }
+  const l = room.lobby, host = room.role === 'host';
+  const me = room.me, players = l.players;
+  const slots = Array.from({ length: l.settings.max }, (_, i) => players[i]);
+  const st = l.settings;
+  const enough = players.filter(p => !p.waiting || !l.inGame).length >= 2;
+  el.innerHTML = `
+    <div class="room-code">
+      <small>Room code</small>
+      <b>${l.code.split('').map(c => `<i>${c}</i>`).join('')}</b>
+      <div class="room-share"><button class="btn" id="room-copy">Copy code</button><button class="btn" id="room-invite">Share invite 🔗</button></div>
+    </div>
+    <div class="room-chips"><span>${st.mode === 'race' ? '🏁 Branch Race' : '🤝 Co-op Swarm'}</span><span>📶 ${ONLINE_DIFF[st.difficulty]}</span>
+      <span>${WORD_LEVELS[st.vocab].icon} ${WORD_LEVELS[st.vocab].label} words</span><span>⏱ ${st.timer ? `${st.minutes} min` : 'No timer'}</span></div>
+    <h4 class="room-h">Players <span>${players.length}/${st.max}</span></h4>
+    <ul class="room-players">${slots.map((p, i) => p ? `<li style="--c:${COLORS[i]}"><i class="av">${p.gid === 'h' ? '👑' : esc(p.name[0])}</i>
+        <b>${esc(p.name)}${p.gid === me ? ' <small>(you)</small>' : ''}</b>${p.gid === 'h' ? '<small>host</small>' : p.waiting ? '<small>joins next round</small>' : ''}
+        <span class="wins">${l.wins[p.gid] ? `🏆 ${l.wins[p.gid]}` : ''}</span></li>`
+      : `<li class="empty"><i class="av">·</i><span>Waiting for a friend…</span></li>`).join('')}</ul>
+    <p class="room-status" id="room-status">${l.inGame ? 'A round is in progress…' : host ? (enough ? 'Everyone in? Start when ready.' : 'Share the code — you need at least 2 players.') : 'Waiting for the host to start…'}</p>
+    <div class="room-actions">
+      <button class="btn ghost" id="room-leave">Leave room <kbd class="k">Esc</kbd></button>
+      ${host ? `<button class="btn primary big" id="room-start" ${enough && !l.inGame ? '' : 'disabled'}>Start game ▶ <kbd class="k">↵</kbd></button>` : ''}
+    </div>`;
+  $('#room-copy').onclick = async () => { try { await navigator.clipboard.writeText(l.code); $('#room-copy').textContent = 'Copied ✓'; } catch { $('#room-copy').textContent = l.code; } };
+  $('#room-invite').onclick = async () => {
+    const url = inviteLink(l.code), text = `Join my Word Tree room: ${l.code}`;
+    try { if (navigator.share) await navigator.share({ title: 'Word Tree', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); $('#room-invite').textContent = 'Link copied ✓'; } } catch { /* cancelled */ }
+  };
+  $('#room-leave').onclick = () => leaveRoom();
+  if ($('#room-start')) $('#room-start').onclick = () => hostStartRound();
+}
+
+function renderOnlineSetup(el) {
+  const seg = (name, opts, val) => `<div class="seg" data-name="${name}">${opts.map(([v, l, sub]) =>
+    `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+  const code = new URLSearchParams(location.search).get('room') || '';
+  el.innerHTML = `
+    <p class="intro-text">Play live with 2–5 friends on one shared tree. Create a room and share its code — or join a friend's room.</p>
+    ${room?.error ? `<p class="hint-txt err online-err">${esc(room.error)}</p>` : ''}
+    <div class="field"><label>Your name</label><input class="name-input" id="on-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(/^you$/i.test(store.get().name || '') ? '' : store.get().name || '')}" placeholder="Your name"></div>
+    <section class="online-card">
+      <h3>Join a room</h3>
+      <div class="join-row"><input id="on-code" class="code-input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" value="${esc(cleanCode(code))}">
+        <button class="btn primary" id="on-join">Join ▶</button></div>
+    </section>
+    <section class="online-card">
+      <h3>Create a room</h3>
+      <div class="field"><label>Mode</label>${seg('mode', [['race', '🏁 Branch Race', 'First to the Crown wins'], ['coop', '🤝 Co-op Swarm', 'Everyone grows one tree']], onlineCfg.mode)}</div>
+      <div class="field"><label>Difficulty</label>${seg('difficulty', [['easy', 'Easy', '4 letters · many routes'], ['medium', 'Moderate', '4 letters · bottlenecks'], ['hard', 'Very difficult', '5 letters · no warmth']], onlineCfg.difficulty)}</div>
+      <div class="field" id="on-vocab"></div>
+      <div class="field"><label>Timer</label>${seg('minutes', [[0, 'No timer'], [2, '2 min'], [3, '3 min'], [5, '5 min']], onlineCfg.timer ? onlineCfg.minutes : 0)}</div>
+      <div class="field"><label>Players</label>${seg('max', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], onlineCfg.max)}</div>
+      <button class="btn big primary start-btn" id="on-create">Create room</button>
+    </section>
+    <p class="hint-txt">Needs an internet connection. Rooms are peer-to-peer: moves go straight between your devices.</p>`;
+  for (const sg of $$('.seg[data-name]', el)) {
+    sg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const k = sg.dataset.name, v = b.dataset.v;
+      if (k === 'minutes') { onlineCfg.timer = v !== '0'; if (v !== '0') onlineCfg.minutes = Number(v); }
+      else onlineCfg[k] = k === 'max' ? Number(v) : v;
+      store.set({ onlineCfg: { ...onlineCfg } });
+      renderOnline();
+    });
+  }
+  vocabPicker($('#on-vocab'), renderOnline);
+  $('#on-name').addEventListener('input', (e) => { const n = e.target.value.trim().slice(0, 12); if (n) store.set({ name: n }); });
+  const nameOk = () => { const n = $('#on-name').value.trim().slice(0, 12); if (!n || /^you$/i.test(n)) { $('#on-name').focus(); $('#on-name').classList.add('err'); return null; } store.set({ name: n }); return n; };
+  $('#on-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
+  $('#on-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#on-join').click(); } });
+  $('#on-join').onclick = () => { const n = nameOk(); const c = cleanCode($('#on-code').value); if (!n) return; if (c.length !== 5) { $('#on-code').focus(); $('#on-code').classList.add('err'); return; } joinRoom(c, n); };
+  $('#on-create').onclick = () => { const n = nameOk(); if (n) createRoom(n); };
+}
+
+function onlineBusy(msg) { $('#online-body').innerHTML = `<div class="online-busy"><div class="spinner"></div><p>${esc(msg)}</p><button class="btn ghost" id="on-cancel">Cancel</button></div>`; $('#on-cancel').onclick = () => leaveRoom(); }
+
+async function createRoom(name) {
+  const settings = { mode: onlineCfg.mode, difficulty: onlineCfg.difficulty, vocab: vocab(), timer: onlineCfg.timer, minutes: onlineCfg.minutes, max: onlineCfg.max };
+  const net = new HostRoom(settings, name);
+  room = { role: 'host', net, me: 'h', lobby: null };
+  onlineBusy('Creating your room…');
+  try { await net.open(); } catch (e) { room = { error: e.message }; renderOnline(); return; }
+  if (room?.net !== net) { net.close(); return; }
+  net.on('lobby', (l) => { if (room?.net === net) { room.lobby = l; if (document.body.dataset.screen === 'online') renderOnline(); } });
+  net.on('join', (p) => { sfx.other(); if (inOnlineRound()) ticker(`👋 <b>${esc(p.name)}</b> joined — they'll play next round`, '#7cc8ff'); });
+  net.on('leave', (p) => { if (inOnlineRound()) { ticker(`🚪 <b>${esc(p.name)}</b> left the room`, '#ff8fab'); round.board.setCursor(p.gid, null); } });
+  net.on('message', (e) => room?.onMessage?.(e));
+  room.lobby = net.lobby();
+  renderOnline();
+}
+
+async function joinRoom(code, name) {
+  const net = new GuestRoom(code, name);
+  room = { role: 'guest', net, lobby: null };
+  onlineBusy(`Joining room ${code}…`);
+  net.on('message', (m) => onGuestMessage(net, m));
+  net.on('closed', () => onHostGone(net));
+  try { const w = await net.join(); if (room?.net !== net) { net.leave(); return; } room.me = w.gid; }
+  catch (e) { if (room?.net === net) { room = { error: e.message }; renderOnline(); } return; }
+  if (!room.lobby) onlineBusy('Connected — loading the room…');
+}
+
+function onGuestMessage(net, m) {
+  if (room?.net !== net) return;
+  if (m.t === 'lobby') { room.lobby = m; if (document.body.dataset.screen === 'online') renderOnline(); return; }
+  if (m.t === 'start') { closeModal(); startRound(m.spec); return; }
+  if (m.t === 'closed') { onHostGone(net); return; }
+  room.onMessage?.(m);
+}
+
+function onHostGone(net) {
+  if (room?.net !== net) return;
+  const wasPlaying = inOnlineRound();
+  room = null;
+  if (wasPlaying) endRoundCleanup();
+  openModal(`<div class="pause"><h2>Room closed</h2><p class="muted">The host left, or the connection was lost.</p>
+    <div class="modal-actions"><button class="btn primary" id="gone-ok" data-primary data-cancel>OK <kbd class="k">↵</kbd></button></div></div>`, { dismissable: false });
+  $('#gone-ok').onclick = () => { closeModal(); show('online'); };
+}
+
+function leaveRoom() {
+  const r = room;
+  room = null;
+  if (r?.net) { if (r.role === 'host') r.net.close(); else r.net.leave(); }
+  if (round?.spec.kind === 'online') endRoundCleanup();
+  closeModal();
+  show('online');
+}
+
+function hostStartRound() {
+  if (room?.role !== 'host') return;
+  const net = room.net, st = net.settings;
+  const players = net.players.filter(p => p.online).map(p => { p.waiting = false; return { gid: p.gid, name: p.name }; });
+  if (players.length < 2) return;
+  const { root, target } = generatePuzzle(st.difficulty, Math.random, st.vocab);
+  const leap = st.difficulty === 'easy' ? 0 : 1;
+  room.roundNo = (room.roundNo || 0) + 1;
+  const spec = {
+    kind: 'online', name: 'Online room', root, target, mode: st.mode, difficulty: st.difficulty, vocab: st.vocab, bots: [],
+    powers: st.mode === 'race' ? { hint: 1, leap, prune: 2, freeze: 2 } : { hint: 3, leap, seed: 1 },
+    time: st.minutes * 60, untimed: !st.timer, online: { players, code: net.code, round: room.roundNo },
+  };
+  net.inGame = true;
+  net.send({ t: 'start', spec });
+  net.broadcastLobby();
+  closeModal();
+  startRound(spec);
+}
+
+/** Wire a just-started online round to the room (host broadcasts, guest mirrors). */
+function attachOnline(r) {
+  const g = r.game;
+  if (room.role === 'host') {
+    const gidOf = (id) => (id === 'you' ? 'h' : id);
+    const fx = trackEffects(g, gidOf);
+    const focus = {};
+    let queued = false;
+    const flush = () => {
+      queued = false;
+      if (round !== r || room?.role !== 'host') return;
+      room.net.send({ t: 'snap', s: snapshot(g, gidOf, fx.take(), { focus: { ...focus, h: r.selected } }) });
+    };
+    r.netSync = () => { if (!queued) { queued = true; setTimeout(flush, 30); } };
+    g.on('*', r.netSync);
+    r.netTimer = setInterval(flush, 1000);
+    g.on('hint', (e) => { if (e.playerId !== 'you') room?.net.send({ t: 'hint', id: e.node.id, steps: e.steps }, e.playerId); });
+    g.on('reject', (e) => { if (e.playerId !== 'you') room?.net.send({ t: 'reject', reason: e.reason }, e.playerId); });
+    g.on('win', ({ player }) => { const w = room.net.wins; const id = gidOf(player.id); w[id] = (w[id] || 0) + 1; });
+    g.on('timeout', ({ winner }) => { if (winner && g.mode === 'race') { const w = room.net.wins; const id = gidOf(winner.id); w[id] = (w[id] || 0) + 1; } });
+    room.onMessage = ({ from, m }) => {
+      if (round !== r) return;
+      if (m.t === 'focus') { focus[from] = m.id; r.board.setCursor(from, m.id); r.netSync(); return; }
+      if (m.t !== 'act' || g.status !== 'playing' || !g.player(from)) return;
+      if (m.a === 'add') g.addWord(from, m.parentId ?? null, String(m.word || '').slice(0, 5));
+      else if (m.a === 'hint') g.useHint(from);
+      else if (m.a === 'seed') g.useSeed(from);
+      else if (m.a === 'leap') g.armLeap(from, !!m.on);
+      else if (m.a === 'prune' || m.a === 'freeze') {
+        const res = m.a === 'prune' ? g.usePrune(from, m.nodeId) : g.useFreeze(from, m.nodeId);
+        if (!res.ok) room.net.send({ t: 'reject', reason: res.reason }, from);
+      }
+      r.netSync();
+    };
+  } else {
+    const me = room.me;
+    const localOf = (gid) => (gid === me ? 'you' : gid);
+    room.onMessage = (m) => {
+      if (round !== r) return;
+      if (m.t === 'snap') {
+        applySnapshot(g, m.s, localOf);
+        for (const [gid, id] of Object.entries(m.s.focus || {})) if (gid !== me) r.board.setCursor(gid, id ?? null);
+      } else if (m.t === 'hint' && g.node(m.id)) g.emit('hint', { playerId: 'you', node: g.node(m.id), steps: m.steps });
+      else if (m.t === 'reject') g.emit('reject', { playerId: 'you', reason: m.reason });
+    };
+  }
+}
+
+/** Guest moves go to the host; the local mirror only validates them for instant feedback. */
+function guestAdd(parentId, word) {
+  const g = round.game;
+  const me = g.player('you');
+  const res = g.check('you', parentId, word, { leap: me.leapArmed && me.powers.leap > 0 });
+  if (!res.ok) { g.emit('reject', { playerId: 'you', reason: res.reason }); return res; }
+  room.net.send({ t: 'act', a: 'add', parentId: res.parent.id, word: res.word });
+  return { ok: true };
+}
+const guestAct = (a, extra = {}) => room?.net.send({ t: 'act', a, ...extra });
+
 // ---------- bot duel ----------
 const DUEL_OPPONENTS = [
   { skill: 'sprout', name: 'Pip', color: '#9be15d', blurb: 'Still learning to spell. Slow and curious.' },
@@ -413,6 +642,10 @@ function renderHowTo() {
     </div>
   </article>
   <article class="card-sec">
+    <h3>👥 Play with Friends</h3>
+    <p>Tap <b>Play with Friends</b> on the home screen. <b>Create a room</b> — choose Race or Co-op, Easy / Moderate / Very difficult, the word level, timer and 2–5 players — then share the room code or invite link. Friends tap <b>Join</b> and type the code. The host starts each round; everyone moves into the next round together. Needs internet.</p>
+  </article>
+  <article class="card-sec">
     <h3>⏱ Timer on or off</h3>
     <p>Every round has a timer by default. Prefer to relax? Switch the <b>Timer</b> off on the "Ready?" screen before a round (or pick <b>No timer</b> in Bot Duel) — the round then lasts until someone reaches the Crown. Your choice is remembered. Forest Run and the Blitz twist are always timed.</p>
   </article>
@@ -496,6 +729,11 @@ document.addEventListener('keydown', (e) => {
   }
   const screen = document.body.dataset.screen;
   if (screen === 'game' || screen === 'home') return; // the game has its own keys; home uses Tab + Enter
+  if (screen === 'online' && room?.lobby) {
+    if (e.key === 'Escape') { e.preventDefault(); leaveRoom(); }
+    else if (e.key === 'Enter' && !typing && $('#room-start') && !$('#room-start').disabled) { e.preventDefault(); $('#room-start').click(); }
+    return;
+  }
   if (e.key === 'Escape') {
     e.preventDefault();
     if (screen === 'duel' && duelStep === 2) { duelStep = 1; renderDuel(); return; }
@@ -607,13 +845,17 @@ function startRound(spec) {
   show('game');
   const clock = makeClock();
   const you = { id: 'you', name: store.get().name || 'You', color: COLORS[0], isBot: false, powers: { ...spec.powers } };
-  const botPlayers = spec.bots.map((b, i) => ({
+  // Online: every device lists the same players (same colours); each calls itself 'you'.
+  const netPlayers = spec.online ? spec.online.players.map((p, i) => ({
+    id: p.gid === (room?.me || 'h') ? 'you' : p.gid, name: p.name, color: COLORS[i], isBot: false, online: true, powers: { ...spec.powers },
+  })) : null;
+  const botPlayers = netPlayers ? [] : spec.bots.map((b, i) => ({
     id: `bot${i}`, name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], isBot: true, skill: b.skill,
     powers: spec.mode === 'race' ? { prune: 1, freeze: 1 } : {},
   }));
   const game = new Game({
     root: spec.root, target: spec.target, mode: spec.mode === 'solo' ? 'coop' : spec.mode, difficulty: spec.difficulty,
-    timeLimitMs: spec.untimed ? 0 : spec.time * 1000, players: [you, ...botPlayers], now: clock.now, vocab: spec.vocab || vocab(),
+    timeLimitMs: spec.untimed ? 0 : spec.time * 1000, players: netPlayers || [you, ...botPlayers], now: clock.now, remote: !!spec.online && room?.role === 'guest', vocab: spec.vocab || vocab(),
     twist: spec.twist || null, lockPos: spec.lockPos,
   });
   game.displayMode = spec.mode;
@@ -624,7 +866,9 @@ function startRound(spec) {
 
   $('#hud-root').textContent = up(spec.root);
   $('#hud-target').textContent = up(spec.target);
-  $('#hud-meta').textContent = spec.kind === 'run'
+  $('#hud-meta').textContent = spec.kind === 'online'
+    ? `Room ${spec.online.code} · ${spec.mode === 'race' ? 'Race' : 'Co-op'} · ${ONLINE_DIFF[spec.difficulty]}`
+    : spec.kind === 'run'
     ? `Forest Run · Tree ${spec.run.index + 1} · ${spec.run.solved} solved`
     : spec.kind === 'twist' ? `${spec.name} · Par ${game.par}`
     : spec.kind === 'duel'
@@ -662,6 +906,10 @@ function startRound(spec) {
   game.start();
   sfx.go();
   setTimeout(prefetchDefs, 2500); // warm the dictionary in the background
+  if (spec.online && room) {
+    attachOnline(r);
+    runBanner(`<b>Round ${spec.online.round}</b><small>${up(spec.root)} → ${up(spec.target)} · ${spec.online.players.length} players</small>`);
+  }
   select([...game.nodes.values()].find(n => n.isRoot).id);
   feed(`<b>${up(spec.root)}</b> planted. Reach <b class="gold">${up(spec.target)}</b>!`, '#c9a27e', '🌱');
   ticker(`🌱 Grow from <b>${up(spec.root)}</b> to <b class="gold">${up(spec.target)}</b>`, '#c9a27e');
@@ -727,6 +975,8 @@ function endRoundCleanup() {
   r.board.destroy();
   $('#coach').hidden = true;
   hideMeaning();
+  clearInterval(r.netTimer);
+  if (room) room.onMessage = null;
   round = null;
 }
 
@@ -756,8 +1006,9 @@ function bindGameEvents(r) {
     if (isYou) { select(node.id); hideMeaning(); }
     renderPlayers(); renderPowers(); updateInput();
   });
-  g.on('reject', ({ playerId }) => {
+  g.on('reject', ({ playerId, reason }) => {
     if (playerId !== 'you') return;
+    if (inOnlineRound()) status('✗ ' + esc(reason), 'bad');
     sfx.reject();
     shake();
   });
@@ -777,7 +1028,8 @@ function bindGameEvents(r) {
     updateInput();
   });
   g.on('unlock', () => { r.board.refreshStates(); updateInput(); });
-  g.on('hint', ({ node, steps }) => {
+  g.on('hint', ({ playerId, node, steps }) => {
+    if (playerId !== 'you') return;
     sfx.hint();
     r.board.hint(node.id);
     select(node.id);
@@ -880,7 +1132,7 @@ function renderPlayers() {
   $('#players').innerHTML = ranked.map(p => `
     <li style="--c:${p.color}" class="${p.id === 'you' ? 'you' : ''}">
       <i class="av">${p.id === 'you' ? '★' : esc(p.name[0])}</i>
-      <span class="pn">${esc(p.name)}${p.isBot ? `<small>${BOT_SKILL[p.skill]?.label || 'bot'}</small>` : '<small>you</small>'}</span>
+      <span class="pn">${esc(p.name)}${p.isBot ? `<small>${BOT_SKILL[p.skill]?.label || 'bot'}</small>` : `<small>${p.id === 'you' ? 'you' : 'online'}</small>`}</span>
       <span class="ps"><b>${p.score}</b> pts · ${p.placed} words${g.showWarmth() ? `<span class="pips-txt" title="Best warmth">${'●'.repeat(p.bestWarmth)}${'○'.repeat(g.len - p.bestWarmth)}</span>` : ''}</span>
     </li>`).join('');
   // Compact avatar strip in the header (phones): who's playing and how many words each.
@@ -892,6 +1144,7 @@ function renderPlayers() {
     `<span class="hp" style="--c:${p.color}" title="${esc(p.name)}: ${p.score} points"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i><b>${p.score}</b></span>`).join('') : '';
   renderScore();
 }
+$('#online-back').addEventListener('click', () => { if (room) leaveRoom(); show('home'); });
 $('#side-toggle').addEventListener('click', () => {
   $('#side').classList.toggle('collapsed');
   if (round?.board.autoFit) setTimeout(() => round?.board.fit(), 260);
@@ -986,6 +1239,7 @@ function select(id) {
   if (id != null && !r.game.node(id)) id = [...r.game.nodes.values()].find(n => n.isRoot).id;
   r.selected = id;
   r.board.setSelected(id);
+  if (inOnlineRound()) { if (room.role === 'guest') room.net.send({ t: 'focus', id }); else r.netSync?.(); }
   updateInput();
 }
 
@@ -1036,7 +1290,7 @@ function swapLetter(c) {
   if (!base) return;
   const word = base.word.slice(0, r.swapPos) + c + base.word.slice(r.swapPos + 1);
   if (word === base.word) { status(`That's already ${up(c)} — pick a different letter.`, 'bad'); shake(); return; }
-  const res = g.addWord('you', base.id, word);
+  const res = isGuest() ? guestAdd(base.id, word) : g.addWord('you', base.id, word);
   if (res.ok) { r.swapPos = null; r.typed = ''; updateInput(); }
   else { r.board.reject(base.id); status('✗ ' + res.reason, 'bad'); }
 }
@@ -1135,7 +1389,7 @@ function submit() {
   const g = r.game;
   const { word, parent, sel } = currentParentPreview();
   if (g.status !== 'playing' || word.length !== g.len) return;
-  const res = g.addWord('you', parent?.id || sel?.id || null, word);
+  const res = isGuest() ? guestAdd(parent?.id || sel?.id || null, word) : g.addWord('you', parent?.id || sel?.id || null, word);
   if (res.ok) { r.typed = ''; r.cycleIdx = 0; }
   else r.board.reject(parent?.id || sel?.id);
   updateInput();
@@ -1230,7 +1484,10 @@ function usePower(type) {
   if (g.status !== 'playing') return;
   const me = g.player('you');
   if (me.powers[type] <= 0) return;
-  if (type === 'hint') { if (!g.useHint('you')) status('No promising open words to hint at right now.', 'bad'); }
+  if (isGuest() && type !== 'prune' && type !== 'freeze') {
+    if (type === 'leap') { g.armLeap('you', !me.leapArmed); guestAct('leap', { on: me.leapArmed }); if (me.leapArmed) { sfx.power(); r.swapPos = null; } }
+    else guestAct(type);
+  } else if (type === 'hint') { if (!g.useHint('you')) status('No promising open words to hint at right now.', 'bad'); }
   else if (type === 'seed') { if (!g.useSeed('you')) status('No stepping stone found right now — try again soon.', 'bad'); }
   else if (type === 'leap') { g.armLeap('you', !me.leapArmed); if (me.leapArmed) { sfx.power(); r.swapPos = null; } }
   else if (type === 'prune' || type === 'freeze') setTargeting(r.targeting === type ? null : type);
@@ -1245,6 +1502,7 @@ function setTargeting(type) {
 function applyTargetPower(node) {
   const r = round; const g = r.game;
   const type = r.targeting;
+  if (isGuest()) { guestAct(type, { nodeId: node.id }); setTargeting(null); return; }
   const res = type === 'prune' ? g.usePrune('you', node.id) : g.useFreeze('you', node.id);
   if (!res.ok) { status('✗ ' + res.reason, 'bad'); sfx.reject(); shake(); return; }
   if (type === 'freeze') sfx.power();
@@ -1286,6 +1544,13 @@ function showCoach(kind) {
 $('#btn-pause').addEventListener('click', pause);
 function pause() {
   const r = round; if (!r || r.game.isOver()) return;
+  if (r.spec.kind === 'online') {
+    openModal(`<div class="pause"><h2>Menu</h2><p class="muted">Room ${r.spec.online.code} · the game keeps going while this is open.</p>
+      <div class="modal-actions col"><button class="btn primary big" id="p-resume" data-primary data-cancel>Back to game <kbd class="k">Esc</kbd></button><button class="btn ghost" id="p-leave">Leave room</button></div></div>`);
+    $('#p-resume').onclick = () => closeModal();
+    $('#p-leave').onclick = () => leaveRoom();
+    return;
+  }
   r.clock.pause();
   openModal(`<div class="pause"><h2>Paused</h2><p class="muted">${up(r.spec.root)} → ${up(r.spec.target)} · ${r.game.timed ? `${fmt(r.game.remaining)} left` : 'No timer — take your time'}</p>
     <div class="modal-actions col"><button class="btn primary big" id="p-resume" data-primary data-cancel>Resume <kbd class="k">Esc</kbd></button><button class="btn" id="p-restart">Restart <kbd class="k">R</kbd></button><button class="btn ghost" id="p-quit">Quit to menu <kbd class="k">Q</kbd></button></div></div>`,
@@ -1295,7 +1560,7 @@ function pause() {
   if (r.spec.kind === 'duel') $('#p-restart').remove(); // no take-backs in a duel
   $('#p-quit').onclick = () => { closeModal(); endRoundCleanup(); show(r.spec.kind === 'campaign' ? 'campaign' : 'home'); };
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && round && round.game.status === 'playing' && $('#modal').hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && round && round.game.status === 'playing' && $('#modal').hidden && round.spec.kind !== 'online') pause(); });
 
 // ======================================================================
 // Results
@@ -1400,7 +1665,18 @@ function finishRound() {
     try { await navigator.clipboard.writeText(shareText); $('#r-share').textContent = 'Copied ✓'; } catch { $('#r-share').textContent = 'Copy failed'; }
   } };
   let primary, secondary;
-  if (spec.kind === 'duel') {
+  if (spec.kind === 'online') {
+    const leave = { id: 'r-leave', label: 'Leave room', cancel: true, fn: () => leaveRoom() };
+    const lobby = { id: 'r-lobby', label: 'Room', fn: () => { closeModal(); endRoundCleanup(); if (room) room.net.inGame = false; show('online'); } };
+    if (room?.role === 'host') {
+      primary = { id: 'r-online-next', label: 'Next round ▶', fn: () => { room.net.inGame = false; hostStartRound(); } };
+      secondary = [view, lobby, leave];
+    } else {
+      primary = { id: 'r-lobby2', label: 'Back to room', fn: () => { closeModal(); endRoundCleanup(); show('online'); } };
+      secondary = [view, leave];
+    }
+    if (room?.role === 'host') { room.net.inGame = false; room.net.broadcastLobby(); }
+  } else if (spec.kind === 'duel') {
     primary = { id: 'r-duel', label: duelOver ? 'Rematch ▶' : `Round ${spec.series.round + 1} ▶`, fn: () => { closeModal(); duelOver ? startDuel() : startDuel(spec.series); } };
     secondary = [view, back];
   } else if (spec.kind === 'campaign' && next && stars) {
@@ -1464,7 +1740,8 @@ function finishRound() {
         panel.hidden = false; wireMeaning(panel); fillMeaning(panel, b.dataset.word);
       });
     }
-    if (primary.id !== 'r-share') autoAdvance($('#' + primary.id));
+    if (primary.id !== 'r-share' && spec.kind !== 'online') autoAdvance($('#' + primary.id));
+    if (spec.kind === 'online' && room?.role === 'guest') $('.res-actions').insertAdjacentHTML('afterend', '<p class="muted res-wait">The host starts the next round — you\'ll join automatically.</p>');
   };
   setTimeout(r.showResults, won ? 1400 : 900);
 }
@@ -1514,7 +1791,7 @@ if (CapApp) {
     else CapApp.exitApp();
   });
   // Pause automatically when the app goes to the background.
-  CapApp.addListener('pause', () => { if (round && round.game.status === 'playing' && $('#modal').hidden) pause(); });
+  CapApp.addListener('pause', () => { if (round && round.game.status === 'playing' && $('#modal').hidden && round.spec.kind !== 'online') pause(); });
 }
 
 // ======================================================================
@@ -1532,4 +1809,5 @@ applyMotion();
 show('home');
 // Deep links: #daily, #quick, #campaign, #howto
 const hash = location.hash.replace('#', '');
-if (['daily', 'quick', 'campaign', 'howto', 'duel'].includes(hash)) show(hash);
+if (['daily', 'quick', 'campaign', 'howto', 'duel', 'online'].includes(hash)) show(hash);
+if (new URLSearchParams(location.search).get('room')) show('online');

@@ -71,6 +71,13 @@ See **[marketing/README.md](marketing/README.md)**.
 - **Activity feed**: every word, steal, prune, freeze and hint is logged. Click an entry to fly the camera to that word.
 - **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
 
+### Play with Friends (online rooms)
+Home → **👥 Play with Friends**. Create a room (Race or Co-op · **Easy / Moderate / Very difficult** · word level · timer · 2–5 players) and share the 5-character code or the invite link (`…/Word-tree/?room=CODE`). Friends join from the website or the Android app. The host starts each round, and everyone follows into the next one automatically.
+
+How it works: rooms are **peer-to-peer** (WebRTC via [PeerJS](https://peerjs.com)), so there's no game server to run. The host's device runs the real game engine (`js/engine.js`) and is the referee. Guests send moves and receive compact state snapshots (`js/netgame.js`), so the tree, scores, prunes, freezes and wins are identical on every screen. The free PeerJS matchmaking service only introduces the devices. To self-host it, run `npx peerjs --port 9000` and open the game with `?peer=yourhost:9000`.
+
+Limits: everyone needs an internet connection. Some strict networks (certain mobile carriers or office firewalls) block direct peer-to-peer connections; adding a TURN relay server would fix that. If the host leaves, the room closes.
+
 ### Timer on or off
 Every round is timed by default. On the "Ready?" screen before a round, switch the **Timer** off to play at your own pace (press `T` on a keyboard). In Bot Duel, choose **No timer**. The round then lasts until someone reaches the Crown, and the choice is remembered. Forest Run and the Blitz twist are always timed because they're built around the clock.
 

@@ -14,12 +14,15 @@
     "android:sync": "npm run build:web && npx cap sync android",
     "marketing:graphics": "node scripts/marketing/capture-graphics.cjs",
     "marketing:videos": "node scripts/marketing/record-ads.cjs",
-    "build:defs": "node scripts/build-defs.mjs"
+    "build:defs": "node scripts/build-defs.mjs",
+    "peer": "peerjs --port 9000 --host 127.0.0.1"
   },
   "devDependencies": {
     "@capacitor/android": "7.6.11",
     "@capacitor/assets": "3.0.5",
     "@capacitor/cli": "7.6.11",
+    "peer": "^1.0.2",
+    "peerjs": "^1.5.5",
     "wordlist-english": "^1.2.1",
     "wordnet-db": "^3.1.14"
   },

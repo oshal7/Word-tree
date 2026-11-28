@@ -72,6 +72,7 @@ export class Game extends Emitter {
     this.now = config.now || (() => Date.now());
     this.rng = config.rng || Math.random;
     this.timeLimitMs = config.timeLimitMs ?? 180000;
+    this.remote = !!config.remote;
 
     this.players = config.players.map(p => ({
       placed: 0, bestWarmth: 0, score: 0, combo: 0, bestCombo: 0, lastPlaceAt: -1e9, bridges: 0, steals: 0, fruits: 0, ...p,
@@ -136,7 +137,8 @@ export class Game extends Emitter {
 
   /** Advance timers. Call regularly (e.g. each animation frame). */
   tick() {
-    if (this.status !== 'playing') return;
+    // A multiplayer mirror (config.remote) never decides anything: the host's snapshots drive it.
+    if (this.status !== 'playing' || this.remote) return;
     const t = this.now();
     for (const n of this.nodes.values()) {
       if (n.lockedUntil && n.lockedUntil <= t) {
