@@ -71,6 +71,9 @@ See **[marketing/README.md](marketing/README.md)**.
 - **Activity feed**: every word, steal, prune, freeze and hint is logged. Click an entry to fly the camera to that word.
 - **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
 
+### Timer on or off
+Every round is timed by default. On the "Ready?" screen before a round, switch the **Timer** off to play at your own pace (press `T` on a keyboard). In Bot Duel, choose **No timer**. The round then lasts until someone reaches the Crown, and the choice is remembered. Forest Run and the Blitz twist are always timed because they're built around the clock.
+
 ### Scoring
 Every word scores (+ warmth gained, **BRIDGE** bonus when the tree gets closer to the Crown, steals, Crown bonus). Words within 4s of each other build a **combo** (×2…×5). **Fruit** ripens on random words: first to build from it gets points, a hint or time. Results show your best combo, bridges, personal best and a **near-miss** reveal.
 

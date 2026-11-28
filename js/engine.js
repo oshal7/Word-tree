@@ -131,6 +131,8 @@ export class Game extends Emitter {
   }
   get remaining() { return Math.max(0, this.timeLimitMs - this.elapsed); }
   isOver() { return this.status === 'won' || this.status === 'timeout'; }
+  /** false = relaxed round with no clock (timeLimitMs 0): it only ends when someone reaches the Crown. */
+  get timed() { return this.timeLimitMs > 0; }
 
   /** Advance timers. Call regularly (e.g. each animation frame). */
   tick() {
@@ -163,7 +165,7 @@ export class Game extends Emitter {
     const spots = [...this.nodes.values()].filter(n => !n.isTarget && !this.fruits.has(n.id) && this.openMoves(n.word).length >= 2);
     if (!spots.length) return;
     const node = spots[Math.floor(this.rng() * spots.length)];
-    const types = this.mode === 'race' ? ['points', 'points', 'hint'] : ['points', 'hint', 'time', 'time'];
+    const types = this.mode === 'race' || !this.timed ? ['points', 'points', 'hint'] : ['points', 'hint', 'time', 'time'];
     const type = types[Math.floor(this.rng() * types.length)];
     const fruit = { type, until: t + FRUIT_LIFE_MS };
     this.fruits.set(node.id, fruit);

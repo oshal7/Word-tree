@@ -430,6 +430,18 @@ kbd {
 .power.skip .p-n { color: var(--coral); }
 .run-btn .bi { filter: drop-shadow(0 0 8px rgba(94, 230, 168, .5)); }
 
+.timer-toggle { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.timer-toggle .tt-ico { font-size: 1.4rem; }
+.timer-toggle .tt-txt { flex: 1; display: grid; text-align: left; }
+.timer-toggle small { color: var(--muted); font-weight: 700; }
+.timer-toggle.locked { opacity: .7; }
+.switch { position: relative; width: 52px; height: 30px; border-radius: 99px; border: 0; background: rgba(255, 255, 255, .18); cursor: pointer; flex: none; transition: background .2s; padding: 0; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.switch[aria-checked="true"] { background: var(--mint); }
+.switch[aria-checked="true"] i { transform: translateX(22px); }
+.switch:disabled { cursor: not-allowed; }
+.timebar[hidden] { display: none; }
+
 /* --- meaning (dictionary) --- */
 .meaning-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); cursor: pointer; font-size: 1.15rem; flex: none; }
 .meaning-btn:hover { border-color: rgba(124, 200, 255, .6); }

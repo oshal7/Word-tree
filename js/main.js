@@ -337,7 +337,7 @@ function renderDuel() {
       <button class="btn ghost" id="duel-change">Change <kbd class="k">Esc</kbd></button></div>
     <div class="field" id="d-vocab"></div>
     <div class="field"><label>Puzzle</label>${seg('difficulty', [['easy', 'Easy', '4 letters'], ['medium', 'Medium', '4 · bottlenecks'], ['hard', 'Hard', '5 letters']], duelCfg.difficulty)}</div>
-    <div class="field"><label>Round timer</label>${seg('seconds', [[60, '1 min'], [90, '1:30'], [120, '2 min'], [180, '3 min']], duelCfg.seconds)}</div>
+    <div class="field"><label>Round timer</label>${seg('seconds', [[0, 'No timer'], [60, '1 min'], [90, '1:30'], [120, '2 min'], [180, '3 min']], duelCfg.seconds)}</div>
     <div class="field"><label>Series</label>${seg('best', [[1, 'Single round'], [3, 'Best of 3'], [5, 'Best of 5']], duelCfg.best)}</div>
     <button class="btn big primary start-btn" id="duel-start">⚔️ Start duel <kbd class="k">↵</kbd></button>`;
   for (const sg of $$('.seg[data-name]', el)) {
@@ -363,7 +363,7 @@ function startDuel(series) {
   startRound({
     kind: 'duel', name: 'Bot Duel', root, target, mode: 'race', difficulty: duelCfg.difficulty,
     bots: [{ skill: opp.skill, name: opp.name, color: opp.color }],
-    powers: { hint: 1, leap, prune: 1, freeze: 1 }, time: duelCfg.seconds, series,
+    powers: { hint: 1, leap, prune: 1, freeze: 1 }, time: duelCfg.seconds || 120, untimed: !duelCfg.seconds, series,
   });
   runBanner(series.best === 1 ? `<b>vs ${esc(opp.name)}</b><small>One round · winner takes all</small>`
     : `<b>Round ${series.round}</b><small>You ${series.you}–${series.bot} ${esc(opp.name)} · first to ${series.need}</small>`);
@@ -411,6 +411,10 @@ function renderHowTo() {
       <div><h4>⚔️ Bot Duel</h4><p>A timed 1-on-1 series against a bot of your choice (Pip, Juno, Ravi or Odile). Every round is a fresh tree; first to the Crown — or closest at the buzzer — takes the round.</p></div>
       <div><h4>🏁 Branch Race</h4><p>Everyone builds on the same canvas. First to connect the Crown wins. Build your own chain — or hijack a rival's warm branch! If time runs out, the closest branch wins.</p></div>
     </div>
+  </article>
+  <article class="card-sec">
+    <h3>⏱ Timer on or off</h3>
+    <p>Every round has a timer by default. Prefer to relax? Switch the <b>Timer</b> off on the "Ready?" screen before a round (or pick <b>No timer</b> in Bot Duel) — the round then lasts until someone reaches the Crown. Your choice is remembered. Forest Run and the Blitz twist are always timed.</p>
   </article>
   <article class="card-sec">
     <h3>🏆 Scoring</h3>
@@ -487,6 +491,7 @@ document.addEventListener('keydown', (e) => {
       if (c) c.click(); else { $('#modal').click(); }
     } else if ((e.key === 'r' || e.key === 'R') && $('#p-restart')) { done(); $('#p-restart').click(); }
     else if ((e.key === 'q' || e.key === 'Q') && $('#p-quit')) { done(); $('#p-quit').click(); }
+    else if ((e.key === 't' || e.key === 'T') && $('#tt-switch') && !$('#tt-switch').disabled) { done(); $('#tt-switch').click(); }
     return;
   }
   const screen = document.body.dataset.screen;
@@ -514,6 +519,33 @@ function goalsFor(spec, par) {
     <li><i>★</i>Finish within ${fmt(spec.starTime * 1000)}</li></ul>`;
 }
 
+// ---------- timer on / off ----------
+// On by default; players can switch it off before any round to play without time pressure.
+// Forest Run (time bank) and the Blitz twist are about the clock, so they stay timed.
+const timerLocked = (spec) => spec.kind === 'run' || spec.twist === 'blitz';
+const timerOn = (spec) => timerLocked(spec) || store.get().timer !== false;
+function timerToggle(spec) {
+  const on = timerOn(spec), locked = timerLocked(spec);
+  return `<div class="timer-toggle ${on ? 'on' : ''} ${locked ? 'locked' : ''}">
+    <span class="tt-ico">⏱</span>
+    <div class="tt-txt"><b>Timer</b><small id="tt-sub">${locked ? `Always on in ${spec.kind === 'run' ? 'Forest Run' : 'Blitz'}`
+      : on ? `${fmt(spec.time * 1000)} per round` : 'Off — play at your own pace'}</small></div>
+    <button class="switch" id="tt-switch" role="switch" aria-checked="${on}" aria-label="Timer" ${locked ? 'disabled' : ''}><i></i></button>
+    ${locked ? '' : '<kbd class="k">T</kbd>'}
+  </div>`;
+}
+function wireTimerToggle(spec) {
+  const sw = $('#tt-switch');
+  if (!sw || timerLocked(spec)) return;
+  sw.onclick = () => {
+    store.set({ timer: !timerOn(spec) });
+    const on = timerOn(spec);
+    sw.setAttribute('aria-checked', on);
+    sw.closest('.timer-toggle').classList.toggle('on', on);
+    $('#tt-sub').textContent = on ? `${fmt(spec.time * 1000)} per round` : 'Off — play at your own pace';
+  };
+}
+
 function openIntro(spec) {
   const d = getDict(spec.root.length);
   const par = d.shortestPath(spec.root, spec.target).length - 1;
@@ -533,7 +565,8 @@ function openIntro(spec) {
         <div><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Gardeners'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
         <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].desc)}">${POWER_ICON[k]} ${POWER_INFO[k].name} ×${v}</span>`).join('') || '<span>None</span>'}${stallLeap ? '<span title="Unlocks after 15s with no new words">⤴ Leap on stall</span>' : ''}</div></div>
       </div>
-      <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>⏱ ${fmt(spec.time * 1000)}</span><span>🎯 Par ${par} steps</span>${spec.twist ? `<span>${{ blitz: '⚡ Blitz', fog: '🌫 Fog', lock: `🔒 Letter ${(spec.lockPos ?? 0) + 1} locked` }[spec.twist]}</span>` : ''}<span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
+      <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>🎯 Par ${par} steps</span>${spec.twist ? `<span>${{ blitz: '⚡ Blitz', fog: '🌫 Fog', lock: `🔒 Letter ${(spec.lockPos ?? 0) + 1} locked` }[spec.twist]}</span>` : ''}<span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
+      ${timerToggle(spec)}
       <div class="modal-actions">
         <button class="btn ghost" id="intro-back" data-cancel>Back <kbd class="k">Esc</kbd></button>
         <button class="btn primary big" id="intro-go" data-primary>Play ▶ <kbd class="k">↵</kbd></button>
@@ -544,7 +577,8 @@ function openIntro(spec) {
     // Leaving from a finished round (e.g. "Next level" / "Round 2" then Back): return to that mode's menu.
     if (round?.ended) { endRoundCleanup(); show({ campaign: 'campaign', duel: 'duel', quick: 'quick' }[spec.kind] || 'home'); }
   };
-  $('#intro-go').onclick = () => { sfx.unlock(); closeModal(); startRound(spec); };
+  wireTimerToggle(spec);
+  $('#intro-go').onclick = () => { sfx.unlock(); closeModal(); startRound({ ...spec, untimed: !timerOn(spec) }); };
   setTimeout(() => $('#intro-go')?.focus(), 30);
 }
 
@@ -579,7 +613,7 @@ function startRound(spec) {
   }));
   const game = new Game({
     root: spec.root, target: spec.target, mode: spec.mode === 'solo' ? 'coop' : spec.mode, difficulty: spec.difficulty,
-    timeLimitMs: spec.time * 1000, players: [you, ...botPlayers], now: clock.now, vocab: spec.vocab || vocab(),
+    timeLimitMs: spec.untimed ? 0 : spec.time * 1000, players: [you, ...botPlayers], now: clock.now, vocab: spec.vocab || vocab(),
     twist: spec.twist || null, lockPos: spec.lockPos,
   });
   game.displayMode = spec.mode;
@@ -598,6 +632,8 @@ function startRound(spec) {
     : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
   $('#ticker').innerHTML = '';
+  $('#timebar').hidden = !game.timed;
+  if (!game.timed) $('#hud-meta').textContent += ' · No timer';
   $('#screen-game').dataset.mode = spec.mode;
   $('#screen-game').classList.toggle('no-warmth', !game.showWarmth());
   $('#side').classList.toggle('collapsed', window.innerWidth < 900);
@@ -659,7 +695,13 @@ function loop(t) {
   }
   r.board.frame(dt);
   renderCombo();
-  // Time is a thin progress bar, not a clock to read.
+  // Time is a thin progress bar, not a clock to read. Untimed rounds hide it entirely.
+  if (!g.timed) {
+    const sec = Math.floor(g.elapsed / 1000);
+    if (sec !== r.lastSec) { r.lastSec = sec; r.board.refreshStates(); renderPowers(); }
+    r.raf = requestAnimationFrame(loop);
+    return;
+  }
   const rem = g.status === 'ready' ? g.timeLimitMs : g.remaining;
   const frac = Math.min(1, rem / (r.spec.kind === 'run' ? RUN.maxMs : g.timeLimitMs));
   const bar = $('#timebar');
@@ -1245,7 +1287,7 @@ $('#btn-pause').addEventListener('click', pause);
 function pause() {
   const r = round; if (!r || r.game.isOver()) return;
   r.clock.pause();
-  openModal(`<div class="pause"><h2>Paused</h2><p class="muted">${up(r.spec.root)} → ${up(r.spec.target)} · ${fmt(r.game.remaining)} left</p>
+  openModal(`<div class="pause"><h2>Paused</h2><p class="muted">${up(r.spec.root)} → ${up(r.spec.target)} · ${r.game.timed ? `${fmt(r.game.remaining)} left` : 'No timer — take your time'}</p>
     <div class="modal-actions col"><button class="btn primary big" id="p-resume" data-primary data-cancel>Resume <kbd class="k">Esc</kbd></button><button class="btn" id="p-restart">Restart <kbd class="k">R</kbd></button><button class="btn ghost" id="p-quit">Quit to menu <kbd class="k">Q</kbd></button></div></div>`,
   { onClose: () => r.clock.resume() });
   $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); };

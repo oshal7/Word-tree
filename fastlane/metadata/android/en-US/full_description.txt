@@ -4,6 +4,9 @@ Word Tree is a fast, real-time word game. Every round starts with a Root word (l
 
 Unlike a classic word ladder, nobody waits for a turn. Every word on the tree can sprout new branches, so you can jump to any branch, chase the warmest path, or build on a rival's word and steal the win.
 
+⏱ PLAY YOUR WAY — TIMER ON OR OFF
+Love the rush? Race the clock. Want to relax? Switch the timer off before any round and play at your own pace — the tree waits for you.
+
 🌱 PLAY IN TWO TAPS
 Tap a letter, then pick a new one — if it's a real word, it grows instantly. Prefer typing? Just type the whole word.
 
@@ -33,6 +36,7 @@ Not a native English speaker? Choose Simple, Everyday or Advanced words. Simple 
 💡 HELPFUL, NOT HANDHOLDING
 Warmth dots show how many letters already match the Crown. Hint Pulse lights up the most promising word, Seed Drop reveals a stepping stone, and the 2-Letter Leap gets you out of a tight spot.
 
+✔ Timer on or off — relaxed play for everyone
 ✔ Works offline · no account needed
 ✔ No ads · no tracking · no in-app purchases
 ✔ Made for phones and tablets

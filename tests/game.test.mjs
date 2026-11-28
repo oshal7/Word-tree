@@ -196,3 +196,15 @@ test('weekly twist + lock puzzles are solvable without touching the lock', async
   }
   assert.deepEqual(weeklyTwist(new Date('2026-11-24')), weeklyTwist(new Date('2026-11-26')));
 });
+
+test('timer off: a round with no time limit never times out and grows no time-fruit', () => {
+  const { g, clock } = makeGame({ mode: 'coop', timeLimitMs: 0 });
+  assert.equal(g.timed, false);
+  const kinds = new Set();
+  g.on('fruit', (e) => kinds.add(e.fruit.type));
+  for (let i = 0; i < 200; i++) { clock.advance(5000); g.tick(); for (const id of [...g.fruits.keys()]) g.fruits.delete(id); }
+  assert.equal(g.status, 'playing');
+  assert.ok(!kinds.has('time'));
+  for (const w of ['hard', 'herd', 'heed', 'feed', 'fled', 'flee', 'free']) g.addWord('a', null, w);
+  assert.equal(g.status, 'won');
+});
