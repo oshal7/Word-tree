@@ -14,50 +14,93 @@
 </head>
 <body>
   <div id="app">
-    <!-- HOME -->
+    <!-- SPLASH (matches the native Android splash: coral background + sapling tile) -->
+    <div class="splash" id="splash" aria-hidden="true">
+      <div class="splash-mark"><img src="icons/wordtree-symbol.svg" alt="" width="148" height="148"></div>
+      <img class="splash-word" src="icons/wordtree-wordmark-ink.svg" alt="" width="220" height="61">
+      <div class="splash-bar"><i></i></div>
+    </div>
+
+    <!-- HOME: a calm main menu -->
     <section class="screen" id="screen-home">
-      <div class="home-wrap">
-        <h1 class="logo"><img src="icons/wordtree-lockup-cream.svg" alt="Word Tree" width="300" height="80"></h1>
-
-        <!-- One-tap start: two words, shuffle, play -->
-        <section class="start-card" aria-label="Start a game">
-          <p class="start-hint">Change one letter at a time to reach the 👑</p>
-          <div class="start-words" id="start-words"></div>
-          <div class="start-opts">
-            <div class="seg mini" id="start-diff">
-              <button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button>
-            </div>
-            <button class="chip-btn" id="start-timer" aria-pressed="true">⏱ On</button>
-          </div>
-          <div class="start-actions">
-            <button class="btn shuffle-btn" id="start-shuffle" aria-label="New words">🔀</button>
-            <button class="btn big primary play-btn" id="start-play">Play ▶</button>
-          </div>
-        </section>
-
-        <h2 class="more-h">More ways to play</h2>
-        <div class="mode-grid">
-          <button class="mode" data-go="campaign"><span>🌱</span><b>Levels</b><small id="home-campaign-sub"></small></button>
-          <button class="mode" data-go="daily"><span>📅</span><b>Daily</b><small id="home-daily-sub"></small></button>
-          <button class="mode" data-go="online"><span>👥</span><b>Friends</b><small>Online room</small></button>
-          <button class="mode" data-go="duel"><span>⚔️</span><b>Bot Duel</b><small id="home-duel-sub"></small></button>
-          <button class="mode" data-go="run"><span>🌲</span><b>Forest Run</b><small id="home-run-sub"></small></button>
-          <button class="mode" data-go="twist"><span id="home-twist-ico">🌀</span><b id="home-twist-name">Twist</b><small id="home-twist-sub"></small></button>
-          <button class="mode" data-go="quick"><span>⚡</span><b>Custom</b><small>Bots &amp; rules</small></button>
-          <button class="mode" data-go="howto"><span>📖</span><b>How to play</b><small>Quick guide</small></button>
+      <div class="menu">
+        <div class="menu-top">
+          <button class="icon-btn ghost" data-go="howto" aria-label="How to play">?</button>
+          <button class="icon-btn ghost" data-go="settings" aria-label="Settings">⚙</button>
         </div>
-
-        <details class="home-settings">
-          <summary>⚙️ Settings</summary>
-          <div class="vocab-pick" id="vocab-home"></div>
-          <div class="home-foot">
-            <label class="name-field">Name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
-            <button class="chip-btn" id="toggle-sound" aria-pressed="true">🔊 Sound</button>
-            <button class="chip-btn" id="toggle-haptics" aria-pressed="true">📳 Vibration</button>
-            <button class="chip-btn" id="toggle-motion" aria-pressed="false">🌀 Less motion</button>
+        <h1 class="menu-logo">
+          <img class="menu-mark" src="icons/wordtree-symbol.svg" alt="" width="120" height="120">
+          <img class="menu-word" src="icons/wordtree-wordmark-cream.svg" alt="Word Tree" width="220" height="61">
+        </h1>
+        <nav class="menu-actions" aria-label="Main menu">
+          <button class="btn big primary menu-play" data-go="play">Play</button>
+          <div class="menu-row">
+            <button class="menu-tile" data-go="daily"><span>📅</span>Daily<i class="dot" id="daily-dot" hidden></i></button>
+            <button class="menu-tile" data-go="campaign"><span>🌱</span>Levels</button>
+            <button class="menu-tile" data-go="online"><span>👥</span>Friends</button>
           </div>
-        </details>
-        <a class="get-app" id="get-app" href="https://github.com/oshal7/Word-tree/releases/latest" target="_blank" rel="noopener">📱 Get the Android app</a>
+          <button class="menu-more" data-go="modes">More modes</button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- PLAY: pick two words, then start -->
+    <section class="screen" id="screen-play" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2></h2>
+        <div></div>
+      </header>
+      <div class="play-wrap">
+        <div class="play-words">
+          <p class="play-label">Start</p>
+          <div class="start-word" id="start-root"></div>
+          <div class="play-arrow" aria-hidden="true">↓</div>
+          <div class="start-word" id="start-crown"></div>
+          <p class="play-label gold">Reach 👑</p>
+          <button class="chip-btn shuffle-chip" id="start-shuffle">🔀 New words</button>
+        </div>
+        <div class="play-opts">
+          <div class="seg" id="start-diff">
+            <button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button>
+          </div>
+          <button class="switch-row" id="start-timer" role="switch" aria-checked="true"><span>⏱ Timer</span><i class="switch"></i></button>
+          <button class="btn big primary play-btn" id="start-play">Start</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MORE MODES -->
+    <section class="screen" id="screen-modes" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2>More modes</h2>
+        <div></div>
+      </header>
+      <div class="list-wrap">
+        <button class="list-row" data-go="duel"><span>⚔️</span><b>Bot Duel</b><small id="home-duel-sub"></small></button>
+        <button class="list-row" data-go="run"><span>🌲</span><b>Forest Run</b><small id="home-run-sub"></small></button>
+        <button class="list-row" data-go="twist"><span id="home-twist-ico">🌀</span><b id="home-twist-name">Twist</b><small>This week</small></button>
+        <button class="list-row" data-go="quick"><span>⚡</span><b>Custom game</b><small>Bots &amp; rules</small></button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="screen" id="screen-settings" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2>Settings</h2>
+        <div></div>
+      </header>
+      <div class="list-wrap">
+        <label class="set-row">Name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+        <div class="vocab-pick" id="vocab-home"></div>
+        <button class="switch-row" id="toggle-sound" role="switch"><span>🔊 Sound</span><i class="switch"></i></button>
+        <button class="switch-row" id="toggle-haptics" role="switch"><span>📳 Vibration</span><i class="switch"></i></button>
+        <button class="switch-row" id="toggle-motion" role="switch"><span>🌀 Less motion</span><i class="switch"></i></button>
+        <a class="list-link" id="get-app" href="https://github.com/oshal7/Word-tree/releases/latest" target="_blank" rel="noopener">📱 Get the Android app</a>
+        <a class="list-link" href="privacy.html" target="_blank" rel="noopener">🔒 Privacy</a>
+        <p class="version muted" id="app-version"></p>
       </div>
     </section>
 

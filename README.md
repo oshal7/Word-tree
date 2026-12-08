@@ -76,7 +76,7 @@ See **[marketing/README.md](marketing/README.md)**.
 - **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
 
 ### Play with Friends (online rooms)
-Home → **👥 Play with Friends**. Create a room (Race or Co-op · **Easy / Moderate / Very difficult** · word level · timer · 2–5 players) and share the 5-character code or the invite link (`…/Word-tree/?room=CODE`). Friends join from the website or the Android app. The host starts each round, and everyone follows into the next one automatically.
+Menu → **👥 Friends**. Create a room (Race or Co-op · **Easy / Moderate / Very difficult** · word level · timer · 2–5 players) and share the 5-character code or the invite link (`…/Word-tree/?room=CODE`). Friends join from the website or the Android app. The host starts each round, and everyone follows into the next one automatically.
 
 How it works: rooms are **peer-to-peer** (WebRTC via [PeerJS](https://peerjs.com)), so there's no game server to run. The host's device runs the real game engine (`js/engine.js`) and is the referee. Guests send moves and receive compact state snapshots (`js/netgame.js`), so the tree, scores, prunes, freezes and wins are identical on every screen. The free PeerJS matchmaking service only introduces the devices. To self-host it, run `npx peerjs --port 9000` and open the game with `?peer=yourhost:9000`.
 
@@ -103,7 +103,7 @@ Every word scores (+ warmth gained, **BRIDGE** bonus when the tree gets closer t
 | `5` | ❄ Freeze *(race)* | Locks one of your words for 10s so nobody can build on it. |
 
 ### Word level (vocabulary)
-Not everyone playing is a native English speaker, so vocabulary is a separate setting from puzzle difficulty. It's chosen on the home screen, in Quick Play or in Bot Duel:
+Not everyone playing is a native English speaker, so vocabulary is a separate setting from puzzle difficulty. It's chosen in ⚙ Settings, in Custom game or in Bot Duel:
 
 | Level | Words used |
 |---|---|

@@ -64,6 +64,7 @@ jobs:
           npm run build:web
           npx cap add android
           npx capacitor-assets generate --android
+          bash scripts/android-theme.sh
 
       - name: Set app version
         id: version

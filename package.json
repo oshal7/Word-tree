@@ -1,7 +1,7 @@
 {
   "name": "word-tree",
-  "version": "1.1.0",
-  "description": "Word Tree \u2014 a real-time branching word-ladder game. Grow a tree of one-letter changes from the Root word to the Crown word.",
+  "version": "1.2.0",
+  "description": "Word Tree — a real-time branching word-ladder game. Grow a tree of one-letter changes from the Root word to the Crown word.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -29,6 +29,7 @@
   "dependencies": {
     "@capacitor/app": "7.1.2",
     "@capacitor/core": "7.6.11",
-    "@capacitor/haptics": "7.0.5"
+    "@capacitor/haptics": "7.0.5",
+    "@capacitor/splash-screen": "7.0.5"
   }
 }

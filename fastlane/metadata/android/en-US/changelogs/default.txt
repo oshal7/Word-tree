@@ -1,5 +1,6 @@
 🌳 Welcome to Word Tree!
-• NEW: Play in one tap: two words, shuffle, go
+• NEW: Cleaner, calmer menu and a splash screen
+• Pick two words, shuffle, start
 • Change one letter at a time to grow a tree of words to the Crown
 • Race clever rivals, swarm together in co-op, or duel a bot
 • Endless Forest Run, a Daily Tree and a new Weekly Twist

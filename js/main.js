@@ -27,6 +27,9 @@ function show(id) {
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${id}`;
   document.body.dataset.screen = id;
   if (id === 'home') renderHome();
+  if (id === 'play') renderStart();
+  if (id === 'modes') renderModes();
+  if (id === 'settings') renderSettings();
   if (id === 'campaign') renderCampaign();
   if (id === 'quick') renderQuick();
   if (id === 'howto') renderHowTo();
@@ -49,12 +52,11 @@ const dailyKey = (d) => d.key + (d.vocab === 'everyday' ? '' : ':' + d.vocab);
 function vocabPicker(el, onChange) {
   const cur = vocab();
   el.innerHTML = `<label>Word level</label><div class="seg vocab-seg">${Object.entries(WORD_LEVELS).map(([k, v]) =>
-    `<button class="${k === cur ? 'on' : ''}" data-vocab="${k}"><b>${v.icon} ${v.label}</b><small>${v.desc}</small></button>`).join('')}</div>`;
+    `<button class="${k === cur ? 'on' : ''}" data-vocab="${k}"><span class="v-ico">${v.icon}</span><b>${v.label}</b><small>${v.desc}</small></button>`).join('')}</div>`;
   for (const b of $$('[data-vocab]', el)) b.addEventListener('click', () => { store.set({ vocab: b.dataset.vocab }); onChange(); });
 }
 
-// ---------- one-tap start (home) ----------
-// The first thing on the home screen: two words, a shuffle button and Play. No setup screens.
+// ---------- Play screen: two words, shuffle, start ----------
 const startState = { difficulty: store.get().startDiff || 'easy', pair: null, key: '' };
 function renderStart(reshuffle = false) {
   const v = vocab();
@@ -64,14 +66,16 @@ function renderStart(reshuffle = false) {
     startState.key = key;
   }
   const { root, target } = startState.pair;
-  $('#start-words').innerHTML = `${tiles(root, 'root')}<span class="arrow">→</span>${tiles(target, 'crown')}`;
-  if (reshuffle) $('#start-words').classList.remove('flip'), void $('#start-words').offsetWidth, $('#start-words').classList.add('flip');
+  $('#start-root').innerHTML = tiles(root, 'root');
+  $('#start-crown').innerHTML = tiles(target, 'crown');
+  if (reshuffle) {
+    const w = $('.play-words');
+    w.classList.remove('flip'); void w.offsetWidth; w.classList.add('flip');
+  }
   for (const b of $$('#start-diff button')) b.classList.toggle('on', b.dataset.v === startState.difficulty);
-  const on = store.get().timer !== false;
-  $('#start-timer').textContent = on ? '⏱ Timer on' : '⏱ No timer';
-  $('#start-timer').setAttribute('aria-pressed', on);
+  $('#start-timer').setAttribute('aria-checked', store.get().timer !== false);
 }
-$('#start-shuffle').addEventListener('click', () => { sfx.unlock(); sfx.other(); renderStart(true); });
+$('#start-shuffle').addEventListener('click', () => { sfx.unlock(); sfx.other(); haptic('light'); renderStart(true); });
 $('#start-diff').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   startState.difficulty = b.dataset.v; store.set({ startDiff: b.dataset.v }); renderStart(true);
@@ -86,34 +90,37 @@ function playNow(pair = startState.pair) {
   });
 }
 
+// ---------- Home (main menu), More modes, Settings ----------
+const isNative = !!window.Capacitor?.isNativePlatform?.();
 function renderHome() {
-  vocabPicker($('#vocab-home'), renderHome);
   const s = store.get();
-  $('#player-name').value = s.name;
-  const stars = Object.values(s.progress).reduce((a, p) => a + p.stars, 0);
-  $('#home-campaign-sub').textContent = stars ? `★ ${stars}/${ALL_LEVELS.length * 3}` : `${ALL_LEVELS.length} levels`;
   const d = dailyPuzzle(undefined, vocab());
-  const done = s.daily[dailyKey(d)];
-  $('#home-daily-sub').textContent = done ? `#${d.number} ✓` : `#${d.number}`;
+  $('#daily-dot').hidden = !!s.daily[dailyKey(d)]; // a small dot until today's puzzle is solved
+}
+function renderModes() {
+  const s = store.get();
   const bestRun = s.best?.run || 0;
   $('#home-run-sub').textContent = bestRun ? `Best ${bestRun}` : 'Endless';
   const tw = weeklyTwist(new Date(), vocab());
   $('#home-twist-ico').textContent = tw.icon;
   $('#home-twist-name').textContent = tw.name;
-  $('#home-twist-sub').textContent = 'Weekly twist';
   const dr = Object.values(s.duel || {}).reduce((a, d) => ({ w: a.w + d.w, l: a.l + d.l }), { w: 0, l: 0 });
   $('#home-duel-sub').textContent = dr.w + dr.l ? `${dr.w}W – ${dr.l}L` : '1 vs 1';
-  renderStart();
-  if (window.Capacitor?.isNativePlatform?.()) $('#get-app').hidden = true;
-  $('#toggle-sound').setAttribute('aria-pressed', s.sound);
-  $('#toggle-sound').textContent = s.sound ? '🔊 Sound' : '🔇 Muted';
-  $('#toggle-motion').setAttribute('aria-pressed', s.reducedMotion);
-  $('#toggle-haptics').setAttribute('aria-pressed', s.haptics !== false);
+}
+function renderSettings() {
+  const s = store.get();
+  vocabPicker($('#vocab-home'), renderSettings);
+  $('#player-name').value = s.name === 'You' ? '' : s.name;
+  $('#player-name').placeholder = 'Your name';
+  $('#toggle-sound').setAttribute('aria-checked', !!s.sound);
+  $('#toggle-haptics').setAttribute('aria-checked', s.haptics !== false);
+  $('#toggle-motion').setAttribute('aria-checked', !!s.reducedMotion);
+  $('#get-app').hidden = isNative;
 }
 $('#player-name').addEventListener('input', (e) => store.set({ name: e.target.value.trim().slice(0, 12) || 'You' }));
-$('#toggle-sound').addEventListener('click', () => { store.set({ sound: !store.get().sound }); renderHome(); });
-$('#toggle-haptics').addEventListener('click', () => { store.set({ haptics: store.get().haptics === false }); haptic('medium'); renderHome(); });
-$('#toggle-motion').addEventListener('click', () => { store.set({ reducedMotion: !store.get().reducedMotion }); applyMotion(); renderHome(); });
+$('#toggle-sound').addEventListener('click', () => { store.set({ sound: !store.get().sound }); renderSettings(); });
+$('#toggle-haptics').addEventListener('click', () => { store.set({ haptics: store.get().haptics === false }); haptic('medium'); renderSettings(); });
+$('#toggle-motion').addEventListener('click', () => { store.set({ reducedMotion: !store.get().reducedMotion }); applyMotion(); renderSettings(); });
 function applyMotion() { document.body.classList.toggle('reduced-motion', !!store.get().reducedMotion); }
 
 function levelUnlocked(idx) {
@@ -716,7 +723,7 @@ document.addEventListener('keydown', (e) => {
     if (screen === 'duel' && duelStep === 2) { duelStep = 1; renderDuel(); return; }
     show('home');
   } else if (e.key === 'Enter' && !typing && !(tag === 'BUTTON' || tag === 'SUMMARY')) {
-    const start = { quick: '#q-start', duel: '#duel-start' }[screen];
+    const start = { quick: '#q-start', duel: '#duel-start', play: '#start-play' }[screen];
     if (start && $(start)) { e.preventDefault(); $(start).click(); }
   }
 });
@@ -850,6 +857,7 @@ function startRound(spec) {
     : spec.kind === 'twist' ? `${spec.name} · Par ${game.par}`
     : spec.kind === 'duel'
     ? `Round ${spec.series.round} · ${spec.series.you}–${spec.series.bot} vs ${spec.bots[0].name} · Par ${game.par}`
+    : spec.kind === 'start' ? `${DIFFICULTY[spec.difficulty]?.label || spec.difficulty} · Par ${game.par}`
     : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
   $('#ticker').innerHTML = '';
@@ -1777,6 +1785,21 @@ if (CapApp) {
 // ======================================================================
 // Boot
 // ======================================================================
+/** Splash: the native Android splash (coral + sapling tile) hands over to this identical-looking
+ *  web splash, which grows the sprout, shows the name and then fades into the menu. */
+function runSplash() {
+  const el = $('#splash');
+  const params = new URLSearchParams(location.search);
+  const skip = params.has('nosplash') || location.hash.length > 1 || params.has('room');
+  window.Capacitor?.Plugins?.SplashScreen?.hide?.({ fadeOutDuration: 0 }).catch?.(() => {});
+  if (skip) { el.remove(); return; }
+  const quick = !isNative && sessionStorage.getItem('wt-splash'); // web: full splash once per visit
+  try { sessionStorage.setItem('wt-splash', '1'); } catch {}
+  const hold = quick || store.get().reducedMotion ? 250 : 1500;
+  getDict(4); // warm the dictionary while the logo plays
+  el.classList.add('go');
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, hold);
+}
 // Read-only hook for automated tests and marketing capture (screenshots / trailer recording).
 window.__wt = {
   get round() { return round; },
@@ -1787,6 +1810,8 @@ window.__wt = {
 
 applyMotion();
 show('home');
+runSplash();
+if (isNative) CapApp?.getInfo?.().then((i) => { $('#app-version').textContent = `Version ${i.version}`; }).catch(() => {});
 // Deep links: #daily, #quick, #campaign, #howto
 const hash = location.hash.replace('#', '');
 if (['daily', 'quick', 'campaign', 'howto', 'duel', 'online'].includes(hash)) show(hash);
