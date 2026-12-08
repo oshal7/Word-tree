@@ -6,3 +6,4 @@ node_modules/
 *.keystore
 *.jks
 *.jks.b64
+!ci/debug.keystore
