@@ -17,6 +17,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a GitHub Release (tag v<package.json version>) with WordTree.apk
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -64,7 +69,9 @@ jobs:
         id: version
         run: |
           BASE=$(node -p "require('./package.json').version")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}"; else NAME="$BASE-build.${GITHUB_RUN_NUMBER}"; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then NAME="${GITHUB_REF_NAME#v}";
+          elif [[ "${{ inputs.release }}" == "true" ]]; then NAME="$BASE";
+          else NAME="$BASE-build.${GITHUB_RUN_NUMBER}"; fi
           CODE=$(( $(date +%s) / 60 ))   # minutes since epoch: always increasing, shared with play-release.yml
           sed -i "s/versionCode 1$/versionCode ${CODE}/" android/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"${NAME}\"/" android/app/build.gradle
@@ -106,18 +113,21 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-      - name: Prepare release files (version tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Prepare release files
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release
         run: |
           # A fixed name, so https://github.com/<owner>/<repo>/releases/latest/download/WordTree.apk always works.
           SIGNED="dist/WordTree-${{ steps.version.outputs.name }}.apk"
           if [ -f "$SIGNED" ]; then cp "$SIGNED" dist/WordTree.apk; else cp dist/*-debug.apk dist/WordTree.apk; fi
           ls -la dist
 
-      - name: Publish GitHub Release (version tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          name: Word Tree v${{ steps.version.outputs.name }}
           files: dist/*
           make_latest: true
           generate_release_notes: true

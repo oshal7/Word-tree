@@ -24,7 +24,7 @@ The game will be live at `https://<user>.github.io/<repo>/`.
 ### Android app
 **Download:** https://github.com/oshal7/Word-tree/releases/latest/download/WordTree.apk. Open it on your phone and allow "install unknown apps" when asked. No Android Studio needed: GitHub builds the app.
 
-To publish a new version: bump `version` in `package.json`, then push a tag (`git tag v1.2.0 && git push origin v1.2.0`). The workflow builds the APK and creates a Release with `WordTree.apk` attached.
+To publish a new version: bump `version` in `package.json`, then on GitHub go to **Actions → Android app → Run workflow** (keep "Publish a GitHub Release" ticked), or push a tag such as `v1.2.0`. The workflow builds the APK and creates a Release with `WordTree.apk` attached.
 
 `.github/workflows/android.yml` wraps the same game in a native Android app with [Capacitor](https://capacitorjs.com) on every push:
 
