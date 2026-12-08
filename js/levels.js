@@ -154,9 +154,9 @@ export const QUICK_PRESETS = {
 };
 
 export const WORD_LEVELS = {
-  simple:   { label: 'Simple',   icon: '🌱', desc: 'Only the most common, basic English words' },
-  everyday: { label: 'Everyday', icon: '📘', desc: 'Common words most readers know' },
-  advanced: { label: 'Advanced', icon: '🎓', desc: 'Rich vocabulary — rarer words appear' },
+  simple:   { label: 'Simple',   icon: '🌱', desc: 'Basic words' },
+  everyday: { label: 'Everyday', icon: '📘', desc: 'Common words' },
+  advanced: { label: 'Advanced', icon: '🎓', desc: 'Rare words too' },
 };
 
 /**

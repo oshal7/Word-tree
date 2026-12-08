@@ -53,23 +53,58 @@ function vocabPicker(el, onChange) {
   for (const b of $$('[data-vocab]', el)) b.addEventListener('click', () => { store.set({ vocab: b.dataset.vocab }); onChange(); });
 }
 
+// ---------- one-tap start (home) ----------
+// The first thing on the home screen: two words, a shuffle button and Play. No setup screens.
+const startState = { difficulty: store.get().startDiff || 'easy', pair: null, key: '' };
+function renderStart(reshuffle = false) {
+  const v = vocab();
+  const key = startState.difficulty + ':' + v;
+  if (reshuffle || !startState.pair || startState.key !== key) {
+    startState.pair = generatePuzzle(startState.difficulty, Math.random, v);
+    startState.key = key;
+  }
+  const { root, target } = startState.pair;
+  $('#start-words').innerHTML = `${tiles(root, 'root')}<span class="arrow">→</span>${tiles(target, 'crown')}`;
+  if (reshuffle) $('#start-words').classList.remove('flip'), void $('#start-words').offsetWidth, $('#start-words').classList.add('flip');
+  for (const b of $$('#start-diff button')) b.classList.toggle('on', b.dataset.v === startState.difficulty);
+  const on = store.get().timer !== false;
+  $('#start-timer').textContent = on ? '⏱ Timer on' : '⏱ No timer';
+  $('#start-timer').setAttribute('aria-pressed', on);
+}
+$('#start-shuffle').addEventListener('click', () => { sfx.unlock(); sfx.other(); renderStart(true); });
+$('#start-diff').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  startState.difficulty = b.dataset.v; store.set({ startDiff: b.dataset.v }); renderStart(true);
+});
+$('#start-timer').addEventListener('click', () => { store.set({ timer: store.get().timer === false }); renderStart(); });
+$('#start-play').addEventListener('click', () => { sfx.unlock(); playNow(); });
+function playNow(pair = startState.pair) {
+  const d = startState.difficulty;
+  startRound({
+    kind: 'start', name: 'Play', root: pair.root, target: pair.target, mode: 'solo', difficulty: d, bots: [],
+    powers: { hint: 3, leap: d === 'easy' ? 0 : 1, seed: 1 }, time: QUICK_PRESETS[d].time, untimed: store.get().timer === false,
+  });
+}
+
 function renderHome() {
   vocabPicker($('#vocab-home'), renderHome);
   const s = store.get();
   $('#player-name').value = s.name;
   const stars = Object.values(s.progress).reduce((a, p) => a + p.stars, 0);
-  $('#home-campaign-sub').textContent = stars ? `★ ${stars} / ${ALL_LEVELS.length * 3} stars earned` : `${ALL_LEVELS.length} handcrafted levels`;
+  $('#home-campaign-sub').textContent = stars ? `★ ${stars}/${ALL_LEVELS.length * 3}` : `${ALL_LEVELS.length} levels`;
   const d = dailyPuzzle(undefined, vocab());
   const done = s.daily[dailyKey(d)];
-  $('#home-daily-sub').textContent = done ? `#${d.number} solved in ${done.steps} steps ✓` : `Puzzle #${d.number} · ${DIFFICULTY[d.difficulty].label}`;
+  $('#home-daily-sub').textContent = done ? `#${d.number} ✓` : `#${d.number}`;
   const bestRun = s.best?.run || 0;
-  $('#home-run-sub').textContent = bestRun ? `Best: ${bestRun} points · endless puzzles` : 'Endless — solve as many trees as you can';
+  $('#home-run-sub').textContent = bestRun ? `Best ${bestRun}` : 'Endless';
   const tw = weeklyTwist(new Date(), vocab());
   $('#home-twist-ico').textContent = tw.icon;
-  $('#home-twist-name').textContent = `Weekly Twist: ${tw.name}`;
-  $('#home-twist-sub').textContent = tw.desc;
+  $('#home-twist-name').textContent = tw.name;
+  $('#home-twist-sub').textContent = 'Weekly twist';
   const dr = Object.values(s.duel || {}).reduce((a, d) => ({ w: a.w + d.w, l: a.l + d.l }), { w: 0, l: 0 });
-  $('#home-duel-sub').textContent = dr.w + dr.l ? `Duel record ${dr.w}W – ${dr.l}L` : '1-on-1 vs a bot · timed rounds';
+  $('#home-duel-sub').textContent = dr.w + dr.l ? `${dr.w}W – ${dr.l}L` : '1 vs 1';
+  renderStart();
+  if (window.Capacitor?.isNativePlatform?.()) $('#get-app').hidden = true;
   $('#toggle-sound').setAttribute('aria-pressed', s.sound);
   $('#toggle-sound').textContent = s.sound ? '🔊 Sound' : '🔇 Muted';
   $('#toggle-motion').setAttribute('aria-pressed', s.reducedMotion);
@@ -127,14 +162,14 @@ function renderQuick() {
   if (quick.mode === 'solo') quick.players = 1; else if (quick.players < 2) quick.players = 2;
   $('#quick-setup').innerHTML = `
     <div class="field"><label>Mode</label>${seg('mode', [
-      ['coop', '🤝 Co-op Swarm', 'Everyone grows one tree vs the clock'],
-      ['race', '🏁 Branch Race', 'First to the Crown wins'],
-      ['solo', '🧘 Solo', 'Just you and the tree']], quick.mode)}</div>
+      ['coop', '🤝 Co-op'],
+      ['race', '🏁 Race'],
+      ['solo', '🧘 Solo']], quick.mode)}</div>
     <div class="field" id="q-vocab"></div>
     <div class="field"><label>Difficulty</label>${seg('difficulty', [
-      ['easy', 'Easy', '4 letters · wide open'],
-      ['medium', 'Medium', '4 letters · bottlenecks'],
-      ['hard', 'Hard', '5 letters · no warmth']], quick.difficulty)}</div>
+      ['easy', 'Easy'],
+      ['medium', 'Medium'],
+      ['hard', 'Hard']], quick.difficulty)}</div>
     <div class="field ${quick.mode === 'solo' ? 'disabled' : ''}"><label>Players <span class="hint-txt">you + ${Math.max(0, quick.players - 1)} bot${quick.players === 2 ? '' : 's'}</span></label>
       <div class="stepper"><button data-step="-1" aria-label="Fewer players">−</button><output>${quick.players}</output><button data-step="1" aria-label="More players">+</button>
       <div class="avatars">${Array.from({ length: quick.players }, (_, i) => `<i style="background:${COLORS[i]}">${i === 0 ? '★' : BOT_NAMES[i - 1][0]}</i>`).join('')}</div></div></div>
@@ -356,7 +391,7 @@ function renderOnlineSetup(el) {
     `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
   const code = new URLSearchParams(location.search).get('room') || '';
   el.innerHTML = `
-    <p class="intro-text">Play live with 2–5 friends on one shared tree. Create a room and share its code — or join a friend's room.</p>
+    <p class="intro-text">Play live with 2–5 friends.</p>
     ${room?.error ? `<p class="hint-txt err online-err">${esc(room.error)}</p>` : ''}
     <div class="field"><label>Your name</label><input class="name-input" id="on-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(/^you$/i.test(store.get().name || '') ? '' : store.get().name || '')}" placeholder="Your name"></div>
     <section class="online-card">
@@ -366,14 +401,14 @@ function renderOnlineSetup(el) {
     </section>
     <section class="online-card">
       <h3>Create a room</h3>
-      <div class="field"><label>Mode</label>${seg('mode', [['race', '🏁 Branch Race', 'First to the Crown wins'], ['coop', '🤝 Co-op Swarm', 'Everyone grows one tree']], onlineCfg.mode)}</div>
-      <div class="field"><label>Difficulty</label>${seg('difficulty', [['easy', 'Easy', '4 letters · many routes'], ['medium', 'Moderate', '4 letters · bottlenecks'], ['hard', 'Very difficult', '5 letters · no warmth']], onlineCfg.difficulty)}</div>
+      <div class="field"><label>Mode</label>${seg('mode', [['race', '🏁 Race'], ['coop', '🤝 Co-op']], onlineCfg.mode)}</div>
+      <div class="field"><label>Difficulty</label>${seg('difficulty', [['easy', 'Easy'], ['medium', 'Moderate'], ['hard', 'Very difficult']], onlineCfg.difficulty)}</div>
       <div class="field" id="on-vocab"></div>
       <div class="field"><label>Timer</label>${seg('minutes', [[0, 'No timer'], [2, '2 min'], [3, '3 min'], [5, '5 min']], onlineCfg.timer ? onlineCfg.minutes : 0)}</div>
       <div class="field"><label>Players</label>${seg('max', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], onlineCfg.max)}</div>
       <button class="btn big primary start-btn" id="on-create">Create room</button>
     </section>
-    <p class="hint-txt">Needs an internet connection. Rooms are peer-to-peer: moves go straight between your devices.</p>`;
+    <p class="hint-txt">Needs internet.</p>`;
   for (const sg of $$('.seg[data-name]', el)) {
     sg.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -544,7 +579,6 @@ function renderDuel() {
   if (duelStep === 1) {
     el.innerHTML = `
       <p class="step-label"><b>Step 1 of 2</b> · Choose your opponent</p>
-      <p class="intro-text">One bot, one tree, a ticking clock. First to the Crown takes the round.</p>
       <div class="opp-grid">${DUEL_OPPONENTS.map(o => {
         const r = rec[o.skill];
         return `<button class="opp ${duelCfg.skill === o.skill ? 'on' : ''}" data-skill="${o.skill}" style="--c:${o.color}">
@@ -613,86 +647,29 @@ function tiles(w, cls = '', hi = []) { return `<span class="mini-word ${cls}">${
 function renderHowTo() {
   $('#howto').innerHTML = `
   <article class="card-sec">
-    <h3>🌳 The goal</h3>
-    <p>Every round starts with a <b>Root</b> word at the bottom and a <b>Crown</b> word at the top. Grow branches until one reaches the Crown.</p>
-    <div class="demo">${tiles('harm', 'root')}<span class="arrow">⋯</span>${tiles('free', 'crown')}</div>
+    <h3>Reach the 👑 Crown</h3>
+    <div class="demo">${tiles('harm', 'root')}<span class="arrow">→</span>${tiles('free', 'crown')}</div>
   </article>
   <article class="card-sec">
-    <h3>✏️ Growing the tree</h3>
-    <p>Type a word that changes <b>exactly one letter, in the same position</b>, of <b>any</b> word on the tree. It sprouts as a new branch.</p>
+    <h3>Change one letter</h3>
     <div class="demo">${tiles('harm')}<span class="arrow">→</span>${tiles('hard', '', [3])}<span class="arrow">→</span>${tiles('herd', '', [1])}</div>
-    <ul class="rules"><li>✓ Real English words of the same length</li><li>✗ No anagrams (HARM → MARH)</li><li>✗ No word may appear twice on the tree</li><li>✓ Any word can have many branches — no turns, everyone plays at once</li></ul>
+    <p>Tap a letter, then a new letter. Any word on the tree can grow.</p>
   </article>
   <article class="card-sec">
-    <h3>🔥 Reading the tree</h3>
-    <ul class="rules">
-      <li><b>Warmth dots</b> above a word show how many letters already sit in the right spot vs the Crown. Warmer words glow orange.</li>
-      <li><b>Dimmed words</b> are dead ends — every one-letter neighbour is already used or doesn't exist.</li>
-      <li><b>Coloured borders</b> show who placed each word. The changed letter is tinted in that player's colour.</li>
-      <li>Moving <b>cursors</b> show which word each player is working on right now.</li>
-      <li>The board <b>auto-zooms</b> as the tree grows. Drag to pan, scroll / pinch to zoom, double-click or ⤢ to re-fit.</li>
+    <h3>Good to know</h3>
+    <ul class="rules short">
+      <li>🔥 Dots = letters already right</li>
+      <li>📖 Long-press a word for its meaning</li>
+      <li>⚡ Fast words = combos</li>
+      <li>⏱ Timer can be switched off</li>
     </ul>
   </article>
   <article class="card-sec">
-    <h3>🎮 Modes</h3>
-    <div class="two">
-      <div><h4>🤝 Co-op Swarm</h4><p>All players share one tree and race the countdown together. Divide and conquer: one person tries vowels, another consonants.</p></div>
-      <div><h4>⚔️ Bot Duel</h4><p>A timed 1-on-1 series against a bot of your choice (Pip, Juno, Ravi or Odile). Every round is a fresh tree; first to the Crown — or closest at the buzzer — takes the round.</p></div>
-      <div><h4>🏁 Branch Race</h4><p>Everyone builds on the same canvas. First to connect the Crown wins. Build your own chain — or hijack a rival's warm branch! If time runs out, the closest branch wins.</p></div>
-    </div>
+    <h3>Powers</h3>
+    <div class="power-list compact">${POWER_ORDER.map(k => `<div><span class="p-ico">${POWER_ICON[k]}</span><b>${POWER_INFO[k].name}</b><p>${POWER_INFO[k].desc}</p></div>`).join('')}</div>
   </article>
-  <article class="card-sec">
-    <h3>👥 Play with Friends</h3>
-    <p>Tap <b>Play with Friends</b> on the home screen. <b>Create a room</b> — choose Race or Co-op, Easy / Moderate / Very difficult, the word level, timer and 2–5 players — then share the room code or invite link. Friends tap <b>Join</b> and type the code. The host starts each round; everyone moves into the next round together. Needs internet.</p>
-  </article>
-  <article class="card-sec">
-    <h3>⏱ Timer on or off</h3>
-    <p>Every round has a timer by default. Prefer to relax? Switch the <b>Timer</b> off on the "Ready?" screen before a round (or pick <b>No timer</b> in Bot Duel) — the round then lasts until someone reaches the Crown. Your choice is remembered. Forest Run and the Blitz twist are always timed.</p>
-  </article>
-  <article class="card-sec">
-    <h3>🏆 Scoring</h3>
-    <ul class="rules">
-      <li><b>Every word scores</b> — more if it gets warmer (closer letters to the Crown).</li>
-      <li><b>Combos:</b> place another word within 4 seconds to multiply points (×2 … ×5). Watch the meter drain!</li>
-      <li><b>🌉 BRIDGE:</b> bonus when your word brings the tree a step closer to the Crown.</li>
-      <li><b>🍎 Fruit</b> ripens on random words — build from that word first to collect points, a hint or extra time.</li>
-      <li>Reaching the Crown gives a big bonus. Even when you lose, you keep a score to beat next time.</li>
-    </ul>
-  </article>
-  <article class="card-sec">
-    <h3>🌲 Forest Run & 🌀 Weekly Twist</h3>
-    <p><b>Forest Run</b> is endless: solve tree after tree before your time bank empties. Every Crown adds time (more if you beat par). Stuck? Skip for −15s.</p>
-    <p><b>Weekly Twist</b> changes one rule each week — <b>Fog</b> (old words fade), <b>Blitz</b> (60s, double points) or <b>Locked Letter</b> (one letter can never change).</p>
-  </article>
-  <article class="card-sec">
-    <h3>✨ Powers</h3>
-    <div class="power-list">${POWER_ORDER.map((k, i) => `<div><span class="p-ico">${POWER_ICON[k]}</span><b>${POWER_INFO[k].name}</b> <kbd>${i + 1}</kbd><p>${POWER_INFO[k].desc}</p></div>`).join('')}</div>
-  </article>
-  <article class="card-sec">
-    <h3>🔤 Word level</h3>
-    <p>Not a native English speaker? Pick how big the vocabulary should be — on the home screen, in Quick Play or in Bot Duel. It's separate from puzzle difficulty, so you can play a Hard puzzle with Simple words.</p>
-    <ul class="rules">${Object.values(WORD_LEVELS).map(v => `<li><b>${v.icon} ${v.label}</b> — ${v.desc}.</li>`).join('')}</ul>
-    <p>The word level decides the Root and Crown words, the words bots play, what hints and Seed Drops suggest, and the solution you're shown. You may always type any real word you know.</p>
-  </article>
-  <article class="card-sec">
-    <h3>📶 Difficulty</h3>
-    <ul class="rules">
-      <li><b>Easy</b> — 4-letter words, many routes. Warmth on. A free 2-Letter Leap sprouts after 15s with no growth.</li>
-      <li><b>Medium</b> — 4-letter bridge puzzles with narrow bottlenecks. One Leap per round.</li>
-      <li><b>Hard</b> — 5-letter words and hidden warmth. Pure pattern spotting.</li>
-    </ul>
-  </article>
-  <article class="card-sec">
-    <h3>🎮 Controls</h3>
-    <ul class="rules">
-      <li><b>On a phone:</b> the word you're building from is shown in big tiles. <b>Tap a letter, then tap a new letter</b> on the game keyboard — if it's a real word it grows instantly. You can also type a whole new word.</li>
-      <li>Tap any word on the tree to build from it instead. After you grow a word, you keep building from it.</li>
-      <li><b>On a computer:</b> just type a word (no need to click anything), or click a letter / use <kbd>←</kbd><kbd>→</kbd> and press a key to swap it. <kbd>Tab</kbd> picks another word, <kbd>Esc</kbd> clears, <kbd>1</kbd>–<kbd>5</kbd> use powers.</li>
-      <li>The camera follows the tree by itself. You can pinch or drag to look around — it goes back to following after a few seconds.</li>
-      <li>The bar at the top is your time. The line under the title tells you what other players just did.</li>
-    </ul>
-  </article>
-  <button class="btn big primary" data-go="campaign">Start the Campaign ▶</button>`;
+  <button class="btn big primary" id="howto-play">Play now ▶</button>`;
+  $('#howto-play').onclick = () => { show('home'); playNow(); };
 }
 
 // ======================================================================
@@ -796,14 +773,14 @@ function openIntro(spec) {
       <div class="intro-kicker">${spec.kind === 'campaign' ? `Level ${spec.levelIndex + 1}` : esc(spec.name)} · ${spec.kind === 'duel' ? `Best of ${spec.series.best}` : MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label}</div>
       <h2>${spec.kind === 'campaign' ? esc(spec.name) : spec.kind === 'duel' ? `Round ${spec.series.round}` : 'Ready?'}</h2>
       <div class="intro-words">${tiles(spec.root, 'root')}<span class="arrow">→</span>${tiles(spec.target, 'crown')}</div>
-      <p class="intro-text">${esc(spec.intro || '')}</p>
+      ${spec.intro && (spec.kind === 'campaign' || spec.kind === 'twist') ? `<p class="intro-text">${esc(spec.intro)}</p>` : ''}
       ${goalsFor(spec, par)}
       ${spec.kind === 'duel' ? duelScoreboard(spec) : ''}
       <div class="intro-grid">
-        <div><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Gardeners'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
-        <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].desc)}">${POWER_ICON[k]} ${POWER_INFO[k].name} ×${v}</span>`).join('') || '<span>None</span>'}${stallLeap ? '<span title="Unlocks after 15s with no new words">⤴ Leap on stall</span>' : ''}</div></div>
+        <div ${players.length < 2 ? 'hidden' : ''}><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Team'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
+        <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].name + ' — ' + POWER_INFO[k].desc)}">${POWER_ICON[k]} ×${v}</span>`).join('') || '<span>None</span>'}</div></div>
       </div>
-      <div class="intro-meta"><span title="${esc(WORD_LEVELS[spec.vocab || vocab()].desc)}">${WORD_LEVELS[spec.vocab || vocab()].icon} ${WORD_LEVELS[spec.vocab || vocab()].label} words</span><span>🎯 Par ${par} steps</span>${spec.twist ? `<span>${{ blitz: '⚡ Blitz', fog: '🌫 Fog', lock: `🔒 Letter ${(spec.lockPos ?? 0) + 1} locked` }[spec.twist]}</span>` : ''}<span>${spec.root.length} letters</span><span>${DIFFICULTY[spec.difficulty].warmth ? '🔥 Warmth on' : '🌫 Warmth hidden'}</span></div>
+      <div class="intro-meta"><span>🎯 Par ${par}</span><span>${DIFFICULTY[spec.difficulty].label}</span></div>
       ${timerToggle(spec)}
       <div class="modal-actions">
         <button class="btn ghost" id="intro-back" data-cancel>Back <kbd class="k">Esc</kbd></button>
@@ -1682,6 +1659,9 @@ function finishRound() {
   } else if (spec.kind === 'campaign' && next && stars) {
     primary = { id: 'r-next', label: 'Next level ▶', fn: () => { closeModal(); openLevelIntro(next); } };
     secondary = [retry, view, back];
+  } else if (spec.kind === 'start') {
+    primary = { id: 'r-new', label: 'Next words ▶', fn: () => { closeModal(); renderStart(true); playNow(); } };
+    secondary = [{ ...retry, label: 'Same words' }, view, back];
   } else if (spec.kind === 'quick') {
     primary = { id: 'r-new', label: 'New puzzle ▶', fn: () => { closeModal(); startQuick(); } };
     secondary = [retry, view, back];

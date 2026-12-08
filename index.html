@@ -17,46 +17,47 @@
     <!-- HOME -->
     <section class="screen" id="screen-home">
       <div class="home-wrap">
-        <div class="hero">
-          <svg class="hero-tree" viewBox="0 0 360 230" aria-hidden="true">
-            <g class="ht-edges" fill="none" stroke-width="3" stroke-linecap="round">
-              <path d="M180 205 C180 180 110 180 110 150" stroke="#5ee6a8"/>
-              <path d="M180 205 C180 180 250 180 250 150" stroke="#ff8fab"/>
-              <path d="M110 140 C110 115 70 115 70 90" stroke="#5ee6a8"/>
-              <path d="M110 140 C110 115 150 115 150 90" stroke="#7cc8ff"/>
-              <path d="M250 140 C250 115 250 115 250 90" stroke="#ff8fab"/>
-              <path d="M150 80 C150 55 180 55 180 35" stroke="#ffd76a" class="ht-win"/>
-            </g>
-            <g class="ht-nodes" font-family="Fredoka" font-weight="600" font-size="15" text-anchor="middle">
-              <g transform="translate(180 210)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#c9a27e" stroke-width="2"/><text y="5" fill="#2a2018">H A R M</text></g>
-              <g transform="translate(110 145)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#5ee6a8" stroke-width="2"/><text y="5" fill="#2a2018">H A R D</text></g>
-              <g transform="translate(250 145)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#ff8fab" stroke-width="2"/><text y="5" fill="#2a2018">F A R M</text></g>
-              <g transform="translate(70 85)" opacity=".5"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#5ee6a8" stroke-width="2"/><text y="5" fill="#2a2018">H A R E</text></g>
-              <g transform="translate(150 85)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#7cc8ff" stroke-width="2"/><text y="5" fill="#2a2018">H E R D</text></g>
-              <g transform="translate(250 85)"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#f6efe2" stroke="#ff8fab" stroke-width="2"/><text y="5" fill="#2a2018">F I R M</text></g>
-              <g transform="translate(180 30)" class="ht-crown"><rect x="-38" y="-15" width="76" height="30" rx="9" fill="#fff3c4" stroke="#ffd76a" stroke-width="2.5"/><text y="5" fill="#2a2018">F R E E</text></g>
-            </g>
-          </svg>
-          <h1 class="logo"><img src="icons/wordtree-lockup-cream.svg" alt="Word Tree" width="300" height="80"></h1>
-          <p class="tagline">Grow a tree of words, one letter at a time.<br>Race clever rivals — or swarm together — to reach the Crown.</p>
+        <h1 class="logo"><img src="icons/wordtree-lockup-cream.svg" alt="Word Tree" width="300" height="80"></h1>
+
+        <!-- One-tap start: two words, shuffle, play -->
+        <section class="start-card" aria-label="Start a game">
+          <p class="start-hint">Change one letter at a time to reach the 👑</p>
+          <div class="start-words" id="start-words"></div>
+          <div class="start-opts">
+            <div class="seg mini" id="start-diff">
+              <button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button>
+            </div>
+            <button class="chip-btn" id="start-timer" aria-pressed="true">⏱ On</button>
+          </div>
+          <div class="start-actions">
+            <button class="btn shuffle-btn" id="start-shuffle" aria-label="New words">🔀</button>
+            <button class="btn big primary play-btn" id="start-play">Play ▶</button>
+          </div>
+        </section>
+
+        <h2 class="more-h">More ways to play</h2>
+        <div class="mode-grid">
+          <button class="mode" data-go="campaign"><span>🌱</span><b>Levels</b><small id="home-campaign-sub"></small></button>
+          <button class="mode" data-go="daily"><span>📅</span><b>Daily</b><small id="home-daily-sub"></small></button>
+          <button class="mode" data-go="online"><span>👥</span><b>Friends</b><small>Online room</small></button>
+          <button class="mode" data-go="duel"><span>⚔️</span><b>Bot Duel</b><small id="home-duel-sub"></small></button>
+          <button class="mode" data-go="run"><span>🌲</span><b>Forest Run</b><small id="home-run-sub"></small></button>
+          <button class="mode" data-go="twist"><span id="home-twist-ico">🌀</span><b id="home-twist-name">Twist</b><small id="home-twist-sub"></small></button>
+          <button class="mode" data-go="quick"><span>⚡</span><b>Custom</b><small>Bots &amp; rules</small></button>
+          <button class="mode" data-go="howto"><span>📖</span><b>How to play</b><small>Quick guide</small></button>
         </div>
-        <div class="vocab-pick" id="vocab-home"></div>
-        <div class="home-menu">
-          <button class="btn big primary" data-go="campaign"><span class="bi">🌱</span><span><b>Campaign</b><small id="home-campaign-sub">30 handcrafted levels</small></span></button>
-          <button class="btn big" data-go="daily"><span class="bi">📅</span><span><b>Daily Tree</b><small id="home-daily-sub">A new puzzle every day</small></span></button>
-          <button class="btn big online-btn" data-go="online"><span class="bi">👥</span><span><b>Play with Friends</b><small>Online rooms for 2–5 players</small></span></button>
-          <button class="btn big run-btn" data-go="run"><span class="bi">🌲</span><span><b>Forest Run</b><small id="home-run-sub">Endless — solve as many trees as you can</small></span></button>
-          <button class="btn big twist-btn" data-go="twist"><span class="bi" id="home-twist-ico">🌀</span><span><b id="home-twist-name">Weekly Twist</b><small id="home-twist-sub">A new rule every week</small></span></button>
-          <button class="btn big duel-btn" data-go="duel"><span class="bi">⚔️</span><span><b>Bot Duel</b><small id="home-duel-sub">1-on-1 vs a bot · timed rounds</small></span></button>
-          <button class="btn big" data-go="quick"><span class="bi">⚡</span><span><b>Quick Play</b><small>Co-op or Race with 1–8 players</small></span></button>
-          <button class="btn big ghost" data-go="howto"><span class="bi">📖</span><span><b>How to Play</b><small>Rules, powers &amp; tips</small></span></button>
-        </div>
-        <div class="home-foot">
-          <label class="name-field">Your name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
-          <button class="chip-btn" id="toggle-sound" aria-pressed="true">🔊 Sound</button>
-          <button class="chip-btn" id="toggle-haptics" aria-pressed="true">📳 Vibration</button>
-          <button class="chip-btn" id="toggle-motion" aria-pressed="false">🌀 Reduce motion</button>
-        </div>
+
+        <details class="home-settings">
+          <summary>⚙️ Settings</summary>
+          <div class="vocab-pick" id="vocab-home"></div>
+          <div class="home-foot">
+            <label class="name-field">Name <input id="player-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+            <button class="chip-btn" id="toggle-sound" aria-pressed="true">🔊 Sound</button>
+            <button class="chip-btn" id="toggle-haptics" aria-pressed="true">📳 Vibration</button>
+            <button class="chip-btn" id="toggle-motion" aria-pressed="false">🌀 Less motion</button>
+          </div>
+        </details>
+        <a class="get-app" id="get-app" href="https://github.com/oshal7/Word-tree/releases/latest" target="_blank" rel="noopener">📱 Get the Android app</a>
       </div>
     </section>
 
