@@ -27,7 +27,7 @@ function show(id) {
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${id}`;
   document.body.dataset.screen = id;
   if (id === 'home') renderHome();
-  if (id === 'play') renderStart();
+  if (id === 'play') playStep('level');
   if (id === 'modes') renderModes();
   if (id === 'settings') renderSettings();
   if (id === 'campaign') renderCampaign();
@@ -73,12 +73,27 @@ function renderStart(reshuffle = false) {
     w.classList.remove('flip'); void w.offsetWidth; w.classList.add('flip');
   }
   for (const b of $$('#start-diff button')) b.classList.toggle('on', b.dataset.v === startState.difficulty);
-  $('#start-timer').setAttribute('aria-checked', store.get().timer !== false);
+  const timed = store.get().timer !== false;
+  $('#start-timer').setAttribute('aria-checked', timed);
+  $('#play-meta').textContent = `${DIFFICULTY[startState.difficulty].label} · ${timed ? '⏱ ' + fmt(QUICK_PRESETS[startState.difficulty].time * 1000) : 'No timer'}`;
 }
+/** Play has two short steps: 'level' (pick Easy / Medium / Hard) then 'words' (see the pair, shuffle, Start). */
+function playStep(step) {
+  $('#screen-play').dataset.step = step;
+  $('#play-title').textContent = step === 'level' ? 'Choose a level' : 'Your words';
+  renderStart();
+  const focus = step === 'level' ? $('#start-diff .on') : $('#start-play');
+  if (focus && !matchMedia('(pointer: coarse)').matches) focus.focus({ preventScroll: true });
+}
+$('#play-back').addEventListener('click', () => {
+  if ($('#screen-play').dataset.step === 'words') playStep('level'); else show('home');
+});
 $('#start-shuffle').addEventListener('click', () => { sfx.unlock(); sfx.other(); haptic('light'); renderStart(true); });
 $('#start-diff').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  startState.difficulty = b.dataset.v; store.set({ startDiff: b.dataset.v }); renderStart(true);
+  sfx.unlock(); haptic('light');
+  startState.difficulty = b.dataset.v; store.set({ startDiff: b.dataset.v });
+  renderStart(true); playStep('words');
 });
 $('#start-timer').addEventListener('click', () => { store.set({ timer: store.get().timer === false }); renderStart(); });
 $('#start-play').addEventListener('click', () => { sfx.unlock(); playNow(); });
@@ -721,9 +736,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.preventDefault();
     if (screen === 'duel' && duelStep === 2) { duelStep = 1; renderDuel(); return; }
+    if (screen === 'play' && $('#screen-play').dataset.step === 'words') { playStep('level'); return; }
     show('home');
   } else if (e.key === 'Enter' && !typing && !(tag === 'BUTTON' || tag === 'SUMMARY')) {
-    const start = { quick: '#q-start', duel: '#duel-start', play: '#start-play' }[screen];
+    const start = { quick: '#q-start', duel: '#duel-start', play: $('#screen-play').dataset.step === 'level' ? '#start-diff .on' : '#start-play' }[screen];
     if (start && $(start)) { e.preventDefault(); $(start).click(); }
   }
 });
@@ -1775,7 +1791,8 @@ if (CapApp) {
     } else if (screen === 'game') {
       if (round && !round.game.isOver()) pause();
       else { endRoundCleanup(); show('home'); }
-    } else if (screen !== 'home') show('home');
+    } else if (screen === 'play') $('#play-back').click();
+    else if (screen !== 'home') show('home');
     else CapApp.exitApp();
   });
   // Pause automatically when the app goes to the background.

@@ -117,6 +117,18 @@ kbd {
 #screen-play { display: flex; flex-direction: column; }
 #screen-play[hidden] { display: none; }
 #screen-play .screen-head { width: 100%; }
+#screen-play[data-step="level"] .play-go, #screen-play[data-step="words"] .play-level { display: none; }
+.play-level { justify-content: center; gap: 14px; }
+.level-cards { display: grid; gap: 12px; }
+.level-card { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center; text-align: left;
+  padding: 18px; border-radius: 20px; cursor: pointer; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); transition: background .2s, transform .12s, border-color .2s; }
+.level-card span { grid-row: span 2; font-size: 2rem; text-align: center; }
+.level-card b { font-family: var(--display); font-size: 1.35rem; font-weight: 600; }
+.level-card small { color: var(--muted); font-weight: 700; }
+.level-card:hover { background: rgba(255, 255, 255, .09); }
+.level-card:active { transform: scale(.98); }
+.level-card.on { border-color: rgba(94, 230, 168, .6); }
+.play-meta { text-align: center; font-weight: 800; margin: 0 0 10px; }
 .play-wrap { flex: 1; width: 100%; max-width: 440px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column;
   padding: 0 20px max(24px, env(safe-area-inset-bottom)); }
 .play-words { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 260px; }
@@ -130,9 +142,6 @@ kbd {
 .play-words.flip .mini-word i:nth-child(4) { animation-delay: .12s; } .play-words.flip .mini-word i:nth-child(5) { animation-delay: .16s; }
 @keyframes tileFlip { 0% { transform: rotateX(90deg); } 100% { transform: none; } }
 .shuffle-chip { margin-top: 14px; padding: 9px 18px; font-weight: 800; color: var(--text); }
-.play-opts { display: grid; gap: 12px; }
-.play-opts .seg { flex-wrap: nowrap; }
-.play-opts .seg button { min-width: 0; font-weight: 800; padding: 12px 6px; }
 .btn.play-btn { font-family: var(--display); font-size: 1.4rem; font-weight: 600; padding: 17px; margin-top: 4px; }
 
 /* ---------- list screens: More modes, Settings ---------- */

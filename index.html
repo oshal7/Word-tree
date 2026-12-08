@@ -44,14 +44,22 @@
       </div>
     </section>
 
-    <!-- PLAY: pick two words, then start -->
-    <section class="screen" id="screen-play" hidden>
+    <!-- PLAY: step 1 choose a level, step 2 see the words and start -->
+    <section class="screen" id="screen-play" data-step="level" hidden>
       <header class="screen-head">
-        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
-        <h2></h2>
+        <button class="icon-btn" id="play-back" aria-label="Back">←</button>
+        <h2 id="play-title">Choose a level</h2>
         <div></div>
       </header>
-      <div class="play-wrap">
+      <div class="play-wrap play-level">
+        <div class="level-cards" id="start-diff">
+          <button class="level-card" data-v="easy"><span>🌱</span><b>Easy</b><small>Short path · warm/cold hints</small></button>
+          <button class="level-card" data-v="medium"><span>🌿</span><b>Medium</b><small>Longer path</small></button>
+          <button class="level-card" data-v="hard"><span>🌳</span><b>Hard</b><small>5 letters · no hints</small></button>
+        </div>
+        <button class="switch-row" id="start-timer" role="switch" aria-checked="true"><span>⏱ Timer</span><i class="switch"></i></button>
+      </div>
+      <div class="play-wrap play-go">
         <div class="play-words">
           <p class="play-label">Start</p>
           <div class="start-word" id="start-root"></div>
@@ -60,13 +68,8 @@
           <p class="play-label gold">Reach 👑</p>
           <button class="chip-btn shuffle-chip" id="start-shuffle">🔀 New words</button>
         </div>
-        <div class="play-opts">
-          <div class="seg" id="start-diff">
-            <button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button>
-          </div>
-          <button class="switch-row" id="start-timer" role="switch" aria-checked="true"><span>⏱ Timer</span><i class="switch"></i></button>
-          <button class="btn big primary play-btn" id="start-play">Start</button>
-        </div>
+        <p class="play-meta muted" id="play-meta"></p>
+        <button class="btn big primary play-btn" id="start-play">Start</button>
       </div>
     </section>
 
