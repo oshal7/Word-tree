@@ -261,6 +261,7 @@ class Sfx:
         mx.add(t + 0.07, self.voice(n + 7 if level < 3 else n + 12, 0.45), -0.15, send=0.35)
         if level >= 2: mx.add(t + 0.14, self.sparkle(n + 12, 0.35), 0.3, send=0.45)
     def error(self, mx, t):                   # gentle "uh-uh": two soft low notes stepping down
+        if callable(self.err): self.err(mx, t); return
         if self.err == 'wood':
             mx.add(t, woodblock(72, 0.7), -0.1, send=0.15); mx.add(t + 0.12, woodblock(67, 0.6), 0.1, send=0.15)
         else:
