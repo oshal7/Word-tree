@@ -1178,6 +1178,37 @@ function endRoundCleanup() {
   round = null;
 }
 
+// ---------- delights ----------
+const WARMER = ['Warmer!', 'Closer!', 'Good move!', 'Nice one!', 'Getting there!'];
+const OOPS = ['Hmm —', 'Not quite —', 'Oops —'];
+const NEUTRAL = ['Nice!', 'Neat!', 'Ooh!', 'Good find!', 'Sneaky!'];
+/** Your word just grew: a note that rises as you close in, and a little cheer above the word. */
+function cheer(r, node, parent) {
+  const g = r.game;
+  const d = g.targetDist.get(node.word), pd = g.targetDist.get(parent.word);
+  r.cheers = (r.cheers || 0) + 1;
+  haptic('light');
+  if (d === 0) { sfx.place(1); return; } // the Crown itself — the win celebration takes over
+  if (!g.showWarmth() || d == null) {
+    // No warmth in this mode: don't leak closeness — walk up the scale instead.
+    sfx.place(((r.cheers - 1) % 5) / 4);
+    r.board.praise(node.id, NEUTRAL[(r.cheers - 1) % NEUTRAL.length]);
+    return;
+  }
+  const start = Math.max(2, g.targetDist.get(g.root) || 2);
+  sfx.place(Math.max(0, Math.min(1, 1 - (d - 1) / (start - 1))));
+  if (d === 1) {
+    r.board.praise(node.id, 'One away! 🔥', { color: '#ffd76a', big: true });
+    r.oneAwayAt = performance.now();
+    setTimeout(() => sfx.oneAway(), 140);
+  } else if (pd != null && d < pd) {
+    r.warmer = (r.warmer || 0) + 1;
+    r.board.praise(node.id, WARMER[(r.warmer - 1) % WARMER.length], { color: '#9be15d' });
+  } else {
+    r.board.praise(node.id, NEUTRAL[(r.cheers - 1) % NEUTRAL.length], { color: '#cfe8dc' });
+  }
+}
+
 // ---------- events from the engine ----------
 function bindGameEvents(r) {
   const g = r.game;
@@ -1188,7 +1219,7 @@ function bindGameEvents(r) {
     const parent = g.node(node.parentId);
     const isYou = player.id === 'you';
     if (isYou) r.hint = null;
-    if (isYou) { sfx.place(g.warmth(node.word) / g.len); haptic('light'); } else sfx.other();
+    if (isYou) cheer(r, node, parent); else sfx.other();
     const warm = g.showWarmth() ? ` <span class="pips-txt">${'●'.repeat(g.warmth(node.word))}${'○'.repeat(g.len - g.warmth(node.word))}</span>` : '';
     const steal = g.mode === 'race' && parent.owner && parent.owner !== player.id ? ` <em>built on ${parent.owner === 'you' ? 'your' : esc(g.player(parent.owner).name) + "'s"} branch!</em>` : '';
     feed(`${name(player)} ${up(parent.word)} → <b class="w">${up(node.word)}</b>${node.leap ? ' <em>⤴ leap</em>' : ''}${warm}${steal}`, player.color, null, node.id);
@@ -1204,6 +1235,7 @@ function bindGameEvents(r) {
     // Momentum: keep building from the word you just placed.
     if (isYou) { select(node.id); hideMeaning(); }
     renderPlayers(); renderPowers(); updateInput();
+    driveMusic(r, g.timed ? g.remaining : Infinity); // the music reacts the moment the tree grows
   });
   g.on('reject', ({ playerId, reason }) => {
     if (playerId !== 'you') return;
@@ -1250,8 +1282,9 @@ function bindGameEvents(r) {
     const isYou = player.id === 'you';
     if (bridge) {
       if (!isYou) taunt(player, 'bridge', 0.35);
-      r.board.bridgeFx(node);
-      sfx.bridge();
+      // Your own words already get a cheer from cheer(); just add the ring.
+      r.board.bridgeFx(node, { label: !isYou });
+      if (!isYou) sfx.bridge();
       if (isYou) haptic('medium');
       // Your own bridges already pop on the board; the ticker only reports rivals'.
       if (!isYou) ticker(`🌉 ${name(player)} built a bridge · ${g.frontier} to go`, player.color);
@@ -1259,19 +1292,21 @@ function bindGameEvents(r) {
   });
   g.on('tension', ({ dist }) => {
     r.board.setTension(dist);
-    if (dist === 1) { sfx.heartbeat(); haptic('heavy'); }
+    if (dist === 1) { if (performance.now() - (r.oneAwayAt || 0) > 600) sfx.oneAway(); haptic('heavy'); }
   });
   g.on('win', ({ player, path }) => {
     r.board.setTension(-1);
     if (player.isBot) taunt(player, 'win');
     haptic(player.id === 'you' || g.mode !== 'race' ? 'success' : 'warn');
     r.board.showWin(path);
+    if (player.id === 'you' || g.mode !== 'race') { r.board.celebrate(path.at(-1).id); music.dip(3); }
     feed(`${name(player)} reached the Crown in ${path.length - 1} steps!`, '#ffd76a', '♛');
     finishRound();
   });
   g.on('timeout', ({ winner }) => {
     r.board.setTension(-1);
     haptic('warn');
+    music.dip(2.5);
     if (g.winPath) r.board.showWin(g.winPath, { timeout: true });
     else r.board.showWin([], { timeout: true });
     feed(winner ? `Time! ${esc(winner.name)}'s branch got closest.` : 'Time is up.', '#ff6b6b', '⏱');
@@ -1491,7 +1526,7 @@ function swapLetter(c) {
   if (word === base.word) { status(`That's already ${up(c)} — pick a different letter.`, 'bad'); shake(); return; }
   const res = isGuest() ? guestAdd(base.id, word) : g.addWord('you', base.id, word);
   if (res.ok) { r.swapPos = null; r.typed = ''; updateInput(); }
-  else { r.board.reject(base.id); status('✗ ' + res.reason, 'bad'); }
+  else { r.board.reject(base.id); status(`${OOPS[(r.oops = (r.oops || 0) + 1) % OOPS.length]} ${res.reason}`, 'bad'); }
 }
 
 function backspace() {
@@ -1717,7 +1752,7 @@ function giveHint() {
   const again = r.hint && r.hint.nodeId === s.node.id && r.hint.word === s.word && r.selected === s.node.id && r.swapPos === s.pos;
   r.hint = { nodeId: s.node.id, word: s.word, pos: s.pos, letter: again };
   r.hints++;
-  sfx.hint(); haptic('light');
+  sfx.hint(again); haptic('light');
   hideMeaning();
   r.board.hint(s.node.id);
   r.typed = '';

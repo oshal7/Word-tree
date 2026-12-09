@@ -148,15 +148,53 @@ export class Board {
     t.textContent = text;
     setTimeout(() => t.remove(), 1500);
   }
-  /** BRIDGE! — the tree just got a step closer to the Crown. */
-  bridgeFx(node) {
+  /** BRIDGE! — the tree just got a step closer to the Crown. (label=false: just the ring, when praise is already showing.) */
+  bridgeFx(node, { label = true } = {}) {
     const v = this.views.get(node.id);
     if (!v) return;
     const g = el('g', { class: 'bridge-fx', transform: `translate(${v.tx} ${v.ty})` }, this.gFx);
     el('circle', { r: this.nodeW * 0.6, class: 'burst' }, g);
-    const t = el('text', { y: -CARD_H - 8, class: 'bridge-text' }, g);
-    t.textContent = 'BRIDGE!';
+    if (label) {
+      const t = el('text', { y: -CARD_H - 8, class: 'bridge-text' }, g);
+      t.textContent = 'BRIDGE!';
+    }
     setTimeout(() => g.remove(), 1400);
+  }
+  /** A little cheer that pops above a word you just placed ("Warmer!", "One away! 🔥"). */
+  praise(nodeId, text, { color = '#bdf5c8', big = false } = {}) {
+    const v = this.views.get(nodeId);
+    if (!v) return;
+    // Lives inside the word's own group, so it rides along when the tree re-lays out.
+    const t = el('text', { x: 0, y: -CARD_H / 2 - 16, class: 'praise' + (big ? ' big' : '') + (this.reducedMotion ? ' still' : '') }, v.g);
+    t.style.fill = color;
+    t.textContent = text;
+    setTimeout(() => t.remove(), big ? 1900 : 1400);
+  }
+  /** Crown reached: leaves and sparkles burst out of the winning word. */
+  celebrate(nodeId) {
+    const v = this.views.get(nodeId);
+    if (!v) return;
+    for (const old of this.world.querySelectorAll('.praise')) old.remove();
+    const g = el('g', { class: 'celebrate' }, v.g);
+    el('circle', { r: this.nodeW * 0.55, class: 'ring' }, g);
+    if (!this.reducedMotion) {
+      const COLORS = ['#9be15d', '#5fd38d', '#ffd76a', '#ffe9a8', '#7cc8ff'];
+      const n = 26;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+        const dist = 70 + Math.random() * 90;
+        const leaf = i % 3 !== 2;
+        const p = el(leaf ? 'path' : 'circle', leaf
+          ? { d: 'M0 -7 C5 -3 5 3 0 7 C-5 3 -5 -3 0 -7Z', class: 'bit' }
+          : { r: 3 + Math.random() * 2, class: 'bit' }, g);
+        p.style.fill = COLORS[i % COLORS.length];
+        p.style.setProperty('--dx', `${Math.cos(a) * dist}px`);
+        p.style.setProperty('--dy', `${Math.sin(a) * dist - 20}px`);
+        p.style.setProperty('--rot', `${Math.round(Math.random() * 540 - 270)}deg`);
+        p.style.animationDelay = `${Math.random() * 120}ms`;
+      }
+    }
+    setTimeout(() => g.remove(), 2200);
   }
   /** Fruit ripening on a word: the first player to build from it collects it. */
   setFruit(nodeId, icon) {

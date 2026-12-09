@@ -121,8 +121,23 @@ There are no special powers, just **💡 Hint**, as often as you like (key `1`):
 ### Dictionary
 Tap any word on the tree (or 📖) to see what it means, with an example and a 🔊 button. It works during the round and on the results screen. Definitions come from WordNet and are downloaded the first time you ask.
 
-### Music
-An original, adaptive soundtrack ("Garden Stroll", F major, 100 BPM) made of four layers that loop seamlessly and are mixed live (`js/music.js`): pad + kalimba and the marimba melody on the menus; in a round, a bass-and-percussion groove, with the melody fading in as the tree gets closer to the Crown and hi-hats for the last 30 seconds or one letter from the Crown. Paused games duck the music. Switch it off in ⚙ Settings (separately from sound effects). The audio is synthesized from code: `python3 scripts/music/make-music.py audio` rebuilds the files.
+### Music and sound
+An original, adaptive soundtrack, **"Curious Fox"**: a tiptoeing detective theme in D dorian at 104 BPM, played on pizzicato strings, harp, clarinet, flute and upright bass. It has five layers that loop seamlessly and are mixed live (`js/music.js`):
+- **Menus:** the menu layer, with pizzicato, harp and the clarinet theme.
+- **In a round:** a bass-and-pizzicato bed plus a woodblock groove. The flute melody fades in as the tree gets closer to the Crown, and a rush layer (fast pizzicato, snare and glockenspiel) comes in for the last 30 seconds or when a word is one letter away.
+
+Paused games duck the music, and it steps back for the win or loss sting.
+
+The sound effects use the same instruments and key (`audio/sfx-*.mp3`):
+- Placing a word plays a note that climbs as you get closer.
+- A mistake gets a soft woodblock "uh-uh".
+- Hints twinkle, with a brighter twinkle when the letter is shown.
+- One letter away plays a glockenspiel shimmer.
+- Reaching the Crown plays a full flourish.
+
+On the board, your words get a quick cheer ("Warmer!", "One away! 🔥"), and the winning word bursts into leaves. Music and sound effects switch off separately in ⚙ Settings.
+
+Everything is synthesized from code. `python3 scripts/music/make-music.py audio` rebuilds the music and `python3 scripts/music/make-sfx.py audio` rebuilds the effects (both need numpy, scipy and ffmpeg).
 
 ### Word level (vocabulary)
 Not everyone playing is a native English speaker, so vocabulary is a separate setting from puzzle difficulty. It's chosen in ⚙ Settings, in Custom game or in Bot Duel:
