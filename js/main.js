@@ -10,7 +10,7 @@ import { snapshot, applySnapshot, trackEffects } from './netgame.js';
 import { sfx, haptic } from './audio.js';
 import { mountDemo } from './demo.js';
 import { music } from './music.js';
-import { initRemote, focusEl } from './remote.js';
+import { initRemote, focusEl, visible } from './remote.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -40,7 +40,10 @@ const POWER_ORDER = ['hint']; // the only power left: unlimited hints
 // Screens
 // ======================================================================
 let homeDemo = null;
+const lastFocus = {}; // TV: each screen remembers where the remote was, so Back lands you where you left
 function show(id) {
+  const prev = document.body.dataset.screen, act = document.activeElement;
+  if (TV && prev && act && act !== document.body && $(`#screen-${prev}`)?.contains(act)) lastFocus[prev] = act;
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${id}`;
   document.body.dataset.screen = id;
   // The example tree only animates while it's on screen.
@@ -59,7 +62,12 @@ function show(id) {
   if (id === 'daily') { show('home'); startDaily(); }
   if (id === 'run') { show('home'); startRun(); }
   if (id === 'twist') { show('home'); startTwist(); }
-  if (TV && id !== 'game') setTimeout(() => { if ($('#modal').hidden && document.body.dataset.screen === id) focusHome(); }, 0);
+  if (TV && id !== 'game') setTimeout(() => {
+    if (!$('#modal').hidden || document.body.dataset.screen !== id) return;
+    const m = lastFocus[id];
+    if (m?.isConnected && visible(m)) focusEl(m); else focusHome();
+    tvLegend();
+  }, 0);
 }
 
 document.addEventListener('click', (e) => {
@@ -166,7 +174,7 @@ $('#toggle-motion').addEventListener('click', () => { store.set({ reducedMotion:
 $('#toggle-tv').addEventListener('click', () => {
   TV = !TV; store.set({ tv: TV });
   document.body.classList.toggle('tv', TV);
-  renderSettings();
+  renderSettings(); tvLegend();
 });
 function applyMotion() { document.body.classList.toggle('reduced-motion', !!store.get().reducedMotion); }
 
@@ -466,14 +474,14 @@ function renderOnlineSetup(el) {
   el.innerHTML = `
     <p class="intro-text">Play live with 2–5 friends.</p>
     ${room?.error ? `<p class="hint-txt err online-err">${esc(room.error)}</p>` : ''}
-    <div class="field"><label>Your name</label><input class="name-input" id="on-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(/^you$/i.test(store.get().name || '') ? '' : store.get().name || '')}" placeholder="Your name"></div>
-    <section class="online-card">
+    <div class="field on-name"><label>Your name</label><input class="name-input" id="on-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(/^you$/i.test(store.get().name || '') ? '' : store.get().name || '')}" placeholder="Your name"></div>
+    <section class="online-card on-join">
       <h3>Join a room</h3>
       <div class="join-row"><input id="on-code" class="code-input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" value="${esc(cleanCode(code))}">
         <button class="btn primary" id="on-join">Join ▶</button></div>
     </section>
-    <section class="online-card">
-      <h3>Create a room</h3>
+    <section class="online-card on-create">
+      <h3>Create a room${TV ? ' <small>— friends join from their phones</small>' : ''}</h3>
       <div class="field"><label>Mode</label>${seg('mode', [['race', '🏁 Race'], ['coop', '🤝 Co-op']], onlineCfg.mode)}</div>
       <div class="field"><label>Difficulty</label>${seg('difficulty', [['easy', 'Easy'], ['medium', 'Moderate'], ['hard', 'Very difficult']], onlineCfg.difficulty)}</div>
       <div class="field" id="on-vocab"></div>
@@ -722,10 +730,13 @@ function renderHowTo() {
   $('#howto').innerHTML = `
   <div class="howto-demo" id="howto-demo"></div>
   <ul class="howto-list">
-    <li><span>👆</span>Tap a letter, then a new letter</li>
+    ${TV ? `<li><span>🎮</span><p>Pick a letter with <b>OK</b>, then pick its new letter</p></li>
+    <li><span>🌳</span><p><b>◀</b> from the letters jumps to the tree: grow from any word</p></li>
+    <li><span>💡</span><p>Stuck? Hint, as often as you like</p></li>
+    <li><span>📖</span><p>The book shows what a word means</p></li>` : `<li><span>👆</span>Tap a letter, then a new letter</li>
     <li><span>🌳</span>Grow from any word on the tree</li>
     <li><span>💡</span>Stuck? Tap Hint — as often as you like</li>
-    <li><span>📖</span>Tap a word to see its meaning</li>
+    <li><span>📖</span>Tap a word to see its meaning</li>`}
   </ul>
   <button class="btn big primary" id="howto-play">Play ▶</button>`;
   howtoDemo = mountDemo($('#howto-demo'), { reducedMotion: () => !!store.get().reducedMotion });
@@ -750,13 +761,18 @@ function renderParty() {
   const seg = (name, opts, val) => `<div class="seg" data-name="${name}">${opts.map(([v, l, sub]) =>
     `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
   $('#party-body').innerHTML = `
+    <div class="party-intro">
+    <div class="party-hero" aria-hidden="true">🎉</div>
     <p class="party-lede">Play together on one screen. Teams take turns — <b>pass the remote!</b> Fastest total time wins.</p>
     <div class="party-teams">${PARTY_TEAMS.slice(0, partyCfg.teams).map(t => `<span class="pl" style="--c:${t.color}"><i>${t.icon}</i>${t.name}</span>`).join('')}</div>
+    <p class="muted party-rule">💡 Each hint adds ${PARTY_HINT_S} s · Not solved = time limit + ${PARTY_MISS_S} s</p>
+    </div>
+    <div class="party-opts">
     <div class="field"><label>Teams</label>${seg('teams', [2, 3, 4, 5, 6].map(n => [n, n]), partyCfg.teams)}</div>
     <div class="field"><label>Turns per team</label>${seg('turns', [[1, '1'], [2, '2'], [3, '3']], partyCfg.turns)}</div>
     <div class="field"><label>Level</label>${seg('difficulty', ['easy', 'medium', 'hard'].map(d => [d, DIFFICULTY[d].label, fmt(QUICK_PRESETS[d].time * 1000)]), partyCfg.difficulty)}</div>
-    <p class="muted party-rule">💡 Each hint adds ${PARTY_HINT_S} s · Not solved = time limit + ${PARTY_MISS_S} s</p>
-    <button class="btn big primary play-btn" id="party-start" data-primary>Start party ▶</button>`;
+    <button class="btn big primary play-btn" id="party-start" data-primary>Start party ▶</button>
+    </div>`;
   for (const b of $$('#party-body .seg button')) b.addEventListener('click', () => {
     const k = b.parentElement.dataset.name;
     partyCfg[k] = k === 'difficulty' ? b.dataset.v : Number(b.dataset.v);
@@ -1077,6 +1093,7 @@ function startRound(spec) {
     onBackgroundClick: () => { if (r.targeting) setTargeting(null); },
     getInsets: boardInsets,
     reducedMotion: store.get().reducedMotion,
+    maxZoom: TV ? 1.9 : 1.35,
   });
   r.bots = botPlayers.map(p => new Bot(game, p.id, p.skill, {
     trait: PERSONAS[p.name]?.trait,
@@ -1115,7 +1132,7 @@ function boardInsets() {
   const side = $('#side');
   const right = side.classList.contains('collapsed') ? 8 : side.getBoundingClientRect().width + 16;
   // TV (landscape): the dock is a column on the right, so the tree uses the full height on the left.
-  if (TV && innerWidth > innerHeight) return { top, bottom: 12, left: 12, right: scr.getBoundingClientRect().right - dock.getBoundingClientRect().left + 12 };
+  if (TV && innerWidth > innerHeight) return { top, bottom: 40, left: 48, right: scr.getBoundingClientRect().right - dock.getBoundingClientRect().left + 12 };
   return { top, bottom, left: 8, right };
 }
 
@@ -1448,8 +1465,13 @@ $('#tiles').addEventListener('click', (e) => {
 });
 
 const KB_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+// TV: an A–Z grid, like the search keyboards on TV apps — with a D-pad you find a letter by the alphabet,
+// not by typing muscle memory, and no letter is more than a few presses away.
+const KB_ROWS_TV = ['abcdefg', 'hijklmn', 'opqrstu', 'vwxyz'];
 function buildKeyboard() {
-  $('#kbd').innerHTML = KB_ROWS.map((row, ri) => `<div class="kb-row">${[...row].map(c => `<button class="key" data-key="${c}">${up(c)}</button>`).join('')}${ri === 2 ? '<button class="key wide" data-key="back" aria-label="Delete">⌫</button>' : ''}</div>`).join('');
+  const rows = TV ? KB_ROWS_TV : KB_ROWS;
+  $('#kbd').classList.toggle('abc', TV);
+  $('#kbd').innerHTML = rows.map((row, ri) => `<div class="kb-row">${[...row].map(c => `<button class="key" data-key="${c}">${up(c)}</button>`).join('')}${ri === rows.length - 1 ? '<button class="key wide" data-key="back" aria-label="Delete">⌫</button>' : ''}</div>`).join('');
 }
 // pointerdown (not click) so fast tapping feels instant on phones.
 $('#kbd').addEventListener('pointerdown', (e) => {
@@ -1535,6 +1557,7 @@ function currentParentPreview() {
 
 function updateInput() {
   const r = round; if (!r) return;
+  if (TV) queueMicrotask(tvLegend);
   const g = r.game;
   const { word, cands, parent, sel, leap } = currentParentPreview();
   const base = parent || sel;
@@ -1641,6 +1664,35 @@ function homeFor(root) {
 }
 const navScope = () => (!$('#modal').hidden ? $('#modal-body') : $(`#screen-${document.body.dataset.screen}`));
 function focusHome() { const root = navScope(); if (root) focusEl(homeFor(root)); }
+
+/** TV: a one-line guide to the remote's buttons for whatever is on screen (bottom left). */
+const RK = (k, cls = '') => `<i class="rk ${cls}">${k}</i>`;
+function tvLegend() {
+  const el = $('#tv-legend');
+  if (!TV) { el.hidden = true; return; }
+  el.hidden = false;
+  const screen = document.body.dataset.screen, a = document.activeElement;
+  let parts;
+  if (!$('#modal').hidden) parts = [[RK('✥'), 'Move'], [RK('OK', 'ok'), 'Select'], [RK('↩'), 'Back']];
+  else if (screen === 'game' && round) {
+    // Short labels: in a round the guide shares the bottom left with the tree.
+    if (round.game.isOver()) parts = [];
+    else if (round.swapPos != null) parts = [[RK('OK', 'ok'), 'New letter'], [RK('↩'), 'Cancel']];
+    else if (round.typed) parts = [[RK('OK', 'ok'), 'Next letter'], [RK('↩'), 'Clear']];
+    else if (a?.closest?.('#board')) parts = [[RK('OK', 'ok'), 'Grow from here'], [RK('▶'), 'Letters'], [RK('↩'), 'Pause']];
+    else parts = [[RK('OK', 'ok'), 'Pick a letter'], [RK('◀'), 'Tree'], [RK('↩'), 'Pause']];
+  } else parts = [[RK('✥'), 'Move'], [RK('OK', 'ok'), 'Select'], [RK('↩'), screen === 'home' ? 'Exit' : 'Back']];
+  const html = parts.map(([k, t]) => `<span>${k}${t}</span>`).join('');
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+document.addEventListener('focusin', () => TV && tvLegend());
+
+// TV browsers (LG webOS, Samsung Tizen, some Android TV browsers) send their own Back key: treat it as Esc.
+window.addEventListener('keydown', (e) => {
+  if (!(e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 461 || e.keyCode === 10009)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+}, true);
 initRemote({
   // Arrow keys drive the menus everywhere; in a round they belong to the game unless this is a TV.
   active: () => TV || !(document.body.dataset.screen === 'game' && $('#modal').hidden),

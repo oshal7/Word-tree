@@ -20,8 +20,9 @@ function el(tag, attrs = {}, parent) {
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Board {
-  constructor(svg, game, { localId, colorOf, nameOf, onNodeClick, onNodeInfo, onBackgroundClick, getInsets, reducedMotion } = {}) {
+  constructor(svg, game, { localId, colorOf, nameOf, onNodeClick, onNodeInfo, onBackgroundClick, getInsets, reducedMotion, maxZoom = 1.35 } = {}) {
     this.svg = svg;
+    this.maxZoom = maxZoom; // TVs zoom a small tree in further so words read from the sofa
     this.game = game;
     this.localId = localId;
     this.colorOf = colorOf;
@@ -235,7 +236,7 @@ export class Board {
     const w = Math.max(100, r.width - ins.left - ins.right - pad * 2);
     const h = Math.max(100, r.height - ins.top - ins.bottom - pad * 2);
     const bw = box.maxX - box.minX, bh = box.maxY - box.minY;
-    const fitK = Math.max(0.12, Math.min(1.35, w / bw, h / bh));
+    const fitK = Math.max(0.12, Math.min(this.maxZoom, w / bw, h / bh));
     // Calm camera: zoom out as soon as the tree no longer fits, but only zoom back in when there's
     // lots of spare room. Small growth just pans, so the board doesn't keep breathing in and out.
     let k = fitK;

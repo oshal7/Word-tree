@@ -791,41 +791,12 @@ kbd.k { margin-left: 2px; background: rgba(0, 0, 0, .15); border-color: rgba(0, 
 #howto-play { width: 100%; }
 @media (max-height: 640px) { .demo-tree svg { max-height: 30vh; } .demo-cap { font-size: .85rem; min-height: 2.4em; } .menu-demo { margin-bottom: 8px; } }
 
-/* ==========================================================================
-   TV (Android TV / Google TV / Fire TV): driven by the remote's arrows + OK.
-   A big, warm focus glow shows where you are from across the room.
-   ========================================================================== */
-.tv { cursor: none; }
-.tv kbd.k { display: none; }
-.tv :is(button, a, input, summary):focus { outline: 4px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 9px rgba(255, 215, 106, .18), 0 0 28px rgba(255, 215, 106, .35); }
-.tv :is(.btn, .menu-tile, .level-card, .list-row, .switch-row, .power, .chain-w, .icon-btn, .list-link):focus { transform: scale(1.05); transition: transform .12s; z-index: 1; }
-.tv .btn.primary:focus { filter: brightness(1.1); }
-.tv .kbd { display: flex; }
-.tv .key { position: relative; }
-.tv .key:focus { outline: 3px solid #fff; outline-offset: 1px; background: var(--gold); color: #2a2018; transform: scale(1.16); box-shadow: 0 0 18px rgba(255, 215, 106, .7); z-index: 2; }
-.tv .key.cur:focus { background: #d9c48a; }
-.tv .tile:focus { outline: 4px solid var(--gold); outline-offset: 2px; transform: translateY(-5px) scale(1.06); }
-.tv .node:focus { outline: none; }
-.tv .node:focus .ring { stroke: var(--gold); stroke-width: 6; stroke-dasharray: none; }
-.tv .node:focus .card { filter: drop-shadow(0 0 10px rgba(255, 215, 106, .9)); }
-.tv .node.crown:focus .card { stroke: var(--gold); stroke-width: 5; }
-.tv .side-toggle { display: none; }
-.tv .word-card button:focus { transform: none; }
-
-/* Landscape TV: the tree fills the left, letters + keyboard sit in a column on the right. */
-@media (orientation: landscape) {
-  .tv .dock { left: auto; right: 14px; top: 70px; bottom: 0; transform: none; width: min(430px, 45vw); justify-content: flex-end; }
-  .tv .kb-row { gap: 6px; }
-  .tv .key { max-width: 38px; height: 44px; }
-  .tv .key.wide { max-width: 58px; }
-  .tv .ticker { left: calc((100% - min(430px, 45vw) - 14px) / 2); }
-  .tv .word-card { max-height: 34vh; overflow: auto; }
-}
 
 /* --- Party (teams on one screen) --- */
+.party-intro, .party-opts { display: grid; gap: 10px; }
+.party-hero { display: none; }
+/* TV-only rules live in css/tv.css */
 .tv-only { display: none !important; }
-.tv .tv-only { display: grid !important; }
-.tv .menu-row:has(.tv-only) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .party-lede { margin: 0 0 4px; text-align: center; color: var(--muted); font-weight: 700; line-height: 1.4; }
 .party-lede b { color: var(--text); }
 .party-teams { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 4px; }
@@ -841,32 +812,9 @@ kbd.k { margin-left: 2px; background: rgba(0, 0, 0, .15); border-color: rgba(0, 
 .party-table .pt-done { color: var(--muted); font-size: .85rem; letter-spacing: .1em; }
 .party-table b { font-family: var(--display); font-size: 1.15rem; text-align: right; }
 
-/* --- TV home (landscape): menu on the left, the example tree on the right --- */
-@media (orientation: landscape) {
-  .tv .menu { max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 56px; padding-top: 18px; }
-  .tv .menu-top { grid-column: 1 / -1; grid-row: 1; }
-  .tv .menu-logo { grid-column: 1; grid-row: 2; margin: 18px 0 26px; }
-  .tv .menu-actions { grid-column: 1; grid-row: 3; align-self: start; }
-  .tv .menu-demo { grid-column: 2; grid-row: 2 / 4; margin: 0; }
-  .tv .demo-tree svg { max-height: 62vh; }
-  .tv .menu-mark { width: 64px; }
-  .tv .menu-word { width: 190px; }
-  .tv .list-wrap, .tv .play-wrap { max-width: 560px; }
-}
 
 /* --- room QR code: phones join a TV (or laptop) room by scanning --- */
 .room-qr-wrap { display: grid; justify-items: center; gap: 6px; margin-top: 14px; }
 .room-qr svg { display: block; width: 136px; height: 136px; }
 .room-qr:empty { width: 136px; height: 136px; border-radius: 8px; background: rgba(255, 255, 255, .06); }
 @media (max-width: 699px) { body:not(.tv) .room-qr-wrap { display: none; } }
-.tv .room-share { display: none; }
-/* TV lobby: code + big QR on the left, players on the right — everything on one screen. */
-@media (orientation: landscape) {
-  .tv #online-body:has(.room-code) { max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; row-gap: 8px; align-items: start; }
-  .tv #online-body .room-code { grid-column: 1; grid-row: 1 / 5; }
-  .tv #online-body .room-chips { grid-column: 1; grid-row: 5; }
-  .tv #online-body > :not(.room-code, .room-chips) { grid-column: 2; margin: 0; }
-  .tv .room-code b i { width: 40px; height: 48px; font-size: 1.6rem; }
-  .tv .room-qr svg, .tv .room-qr:empty { width: 190px; height: 190px; }
-}
-.tv #toggle-haptics { display: none; }

@@ -1,8 +1,8 @@
-📺 Word Tree is now on Android TV!
-• Play the whole game with your TV remote
-• NEW Party mode: teams take turns, pass the remote
+📺 A TV layout made for the sofa
+• Every screen fits your TV, inside the safe area, with bigger text
+• A–Z letter keyboard: any letter in a few presses of the remote
+• A guide at the bottom shows what OK and Back do right now
+• Back takes you to the button you came from
+• Party mode: teams take turns, pass the remote
 • Host a room on the TV, friends join by scanning a QR code
-• Original music · unlimited hints · tap a word for its meaning
 • Change one letter at a time to reach the Crown
-• Daily Tree, Forest Run, 30 levels, Bot Duel
-• Timer on or off · Simple-words mode · works offline

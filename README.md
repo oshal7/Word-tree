@@ -38,6 +38,8 @@ Install it on a TV (no Play Store needed):
 
 On the TV: arrows move, **OK** presses, **Back** steps back (clears a picked letter → closes the meaning card → pauses). In a round: pick a letter tile → the keyboard opens on that letter → pick the new letter; **←** from the letters jumps to the tree, where OK picks the word to grow from. 💡 Hint twice puts the focus right on the answer key.
 
+The TV layout (`css/tv.css`) is built for the sofa, not a phone column: everything sits inside an overscan-safe frame (5% margins), every screen fits without scrolling (level cards in a row, two-column Settings / Party / Friends), text is larger, and the focused control is the only thing that glows. A guide at the bottom left always says what the remote's buttons do right now (e.g. *OK Pick a letter · ◀ Tree · ↩ Pause*). In a round the keyboard is an **A–Z grid** like TV search keyboards, so no letter is more than a few presses away. Back returns focus to the button you came from, and the Back keys of LG webOS / Samsung Tizen browsers work like Esc.
+
 Playing together on a TV:
 - **🎉 Party** (menu → Party, or More modes): 2–6 teams take turns on one screen, passing the remote. Each team gets its own puzzle with the same par; time + 10 s per hint counts, and the lowest total wins.
 - **👥 Friends**: create a room on the TV and everyone scans the QR code with their phone to play on their own device while the tree grows on the big screen.

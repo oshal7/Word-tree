@@ -1,0 +1,177 @@
+/* ==========================================================================
+   Word Tree on the TV (Android TV / Google TV / Fire TV, smart-TV browsers).
+   Active when <body class="tv">: auto-detected, or Settings → TV & remote layout, or ?tv=1.
+
+   The "10-foot" rules this file follows:
+   • Overscan-safe frame: nothing important within 5% of the edges (48 × 27 px on a 960 × 540 TV viewport).
+   • Every screen fits without scrolling, laid out wide (side by side), not as a tall phone column.
+   • One obvious focus: a warm gold glow + a small lift. Nothing else on screen looks like that.
+   • Text big enough from the sofa: nothing under ~15 px on a 960 px wide viewport.
+   • A one-line guide to the remote's buttons, bottom left (#tv-legend).
+   ========================================================================== */
+.tv { --sx: 48px; --sy: 24px; cursor: none; }
+.tv kbd.k { display: none; }
+.tv .tv-only { display: grid !important; }
+.tv #toggle-haptics, .tv .side-toggle, .tv .room-share { display: none; }
+
+/* --- focus: the one thing that glows --- */
+.tv :is(button, a, input, summary):focus { outline: 4px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 9px rgba(255, 215, 106, .18), 0 0 28px rgba(255, 215, 106, .35); }
+.tv :is(.btn, .menu-tile, .icon-btn, .power, .chain-w, .seg button, .chip-btn):focus { transform: scale(1.06); transition: transform .12s; z-index: 1; }
+.tv :is(.level-card, .list-row, .switch-row, .list-link, .lvl):focus { transform: scale(1.03); transition: transform .12s; z-index: 1; }
+.tv .btn.primary:focus { filter: brightness(1.1); }
+.tv input:focus { outline-offset: 1px; }
+
+/* --- the remote guide --- */
+.tv-legend { position: fixed; left: var(--sx, 48px); bottom: 14px; z-index: 40; display: flex; gap: 24px; pointer-events: none;
+  font-weight: 800; font-size: .95rem; color: var(--muted); text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.tv-legend span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.rk { font-style: normal; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 99px; display: inline-grid; place-items: center;
+  background: rgba(255, 255, 255, .1); border: 1px solid var(--line); color: var(--text); font-size: .85rem; text-shadow: none; }
+.rk.ok { background: var(--gold); border-color: transparent; color: #2a2018; letter-spacing: .04em; }
+.tv .modal-back { padding-bottom: 56px; }
+
+/* --- every screen: a safe frame, a bigger title, room for the guide at the bottom --- */
+.tv .screen-head { max-width: none; padding: var(--sy) var(--sx) 8px; grid-template-columns: 48px 1fr 48px; }
+.tv .screen-head h2 { font-size: 1.75rem; }
+.tv .screen-head .icon-btn { width: 48px; height: 48px; font-size: 1.15rem; }
+.tv .star-total { justify-self: end; white-space: nowrap; }
+.tv :is(.list-wrap, .setup, .howto, .campaign) { padding-left: var(--sx); padding-right: var(--sx); padding-bottom: 64px; }
+
+@media (orientation: landscape) {
+  /* ---------- home: menu on the left, the living example tree on the right ---------- */
+  .tv .menu { max-width: none; padding: var(--sy) var(--sx) 60px; display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr; column-gap: 56px; }
+  .tv .menu-top { grid-column: 1 / -1; grid-row: 1; gap: 12px; }
+  .tv .menu-top .icon-btn { width: auto; height: 44px; padding: 0 18px 0 14px; display: inline-flex; gap: 10px; font-size: 1.05rem; color: var(--muted);
+    background: rgba(255, 255, 255, .04); border-color: var(--line); }
+  .tv .menu-top .icon-btn[data-go="howto"]::after { content: 'How to play'; font-size: .95rem; }
+  .tv .menu-top .icon-btn[data-go="settings"]::after { content: 'Settings'; font-size: .95rem; }
+  .tv .menu-top .icon-btn:focus { color: var(--text); }
+  .tv .menu-logo { grid-column: 1; grid-row: 2; justify-content: flex-start; margin: 8px 0 22px; }
+  .tv .menu-mark { width: 64px; }
+  .tv .menu-word { width: 196px; }
+  .tv .menu-actions { grid-column: 1; grid-row: 3; align-self: start; gap: 16px; }
+  .tv .btn.menu-play { font-size: 1.7rem; padding: 20px; }
+  .tv .menu-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tv .menu-tile { font-size: 1rem; padding: 16px 4px 14px; }
+  .tv .menu-tile span { font-size: 1.8rem; }
+  .tv .menu-more { font-size: 1rem; padding: 10px 18px; }
+  .tv .menu-demo { grid-column: 2; grid-row: 2 / 4; margin: 0; padding: 18px 20px; border-radius: 28px;
+    background: radial-gradient(closest-side, rgba(94, 230, 168, .07), transparent), rgba(255, 255, 255, .025); border: 1px solid var(--line); }
+  .tv .demo-tree svg { max-height: 56vh; }
+  .tv .demo-cap { font-size: 1.1rem; max-width: 440px; }
+
+  /* ---------- play: three big level cards in a row ---------- */
+  .tv .play-wrap { max-width: 880px; padding: 0 var(--sx) 64px; }
+  .tv .level-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .tv .level-card { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 6px; padding: 30px 14px 26px; border-radius: 24px; }
+  .tv .level-card span { grid-row: auto; font-size: 3.2rem; margin-bottom: 6px; }
+  .tv .level-card b { font-size: 1.7rem; }
+  .tv .level-card small { font-size: .95rem; }
+  .tv .play-level #start-timer { width: 100%; max-width: 360px; align-self: center; margin-top: 10px; }
+  .tv .play-go .play-btn { width: 100%; max-width: 420px; align-self: center; }
+  .tv .play-words { min-height: 0; }
+
+  /* ---------- more modes: a row of big tiles ---------- */
+  .tv #screen-modes .list-wrap { max-width: 900px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding-top: 20px; }
+  .tv #screen-modes .list-row { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 6px; padding: 24px 12px; border-radius: 22px; }
+  .tv #screen-modes .list-row span { font-size: 2.6rem; }
+  .tv #screen-modes .list-row b { font-size: 1.25rem; }
+  .tv #screen-modes .list-row small { font-size: .95rem; }
+
+  /* ---------- settings: two columns, no scrolling ---------- */
+  .tv #screen-settings .list-wrap { max-width: 900px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: 22px; }
+  .tv #screen-settings :is(.set-row, .vocab-pick, .list-link) { grid-column: 1; }
+  .tv #screen-settings .vocab-pick { grid-row: span 2; }
+  .tv #screen-settings .switch-row { grid-column: 2; }
+  .tv #screen-settings .version { grid-column: 1 / -1; }
+  .tv .set-row input { font-size: 1.05rem; }
+  .tv .vocab-seg button small { font-size: .8rem; }
+
+  /* ---------- how to play: the demo on the left, the steps on the right ---------- */
+  .tv .howto { max-width: 920px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: center; padding-top: 8px; }
+  .tv .howto-demo { grid-row: 1 / 3; margin: 0; }
+  .tv .howto-list li { font-size: 1.05rem; }
+  .tv #howto-play { grid-column: 2; }
+
+  /* ---------- party: the idea on the left, the choices on the right ---------- */
+  .tv .party { max-width: 920px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); column-gap: 44px; align-items: center; padding-top: 6px; }
+  .tv .party-intro { gap: 16px; padding: 22px; border-radius: 24px; background: rgba(255, 255, 255, .035); border: 1px solid var(--line); }
+  .tv .party-hero { display: block; font-size: 4.2rem; line-height: 1; text-align: center; }
+  .tv .party-lede { font-size: 1.12rem; }
+  .tv .party-rule { font-size: .95rem; }
+  .tv .party-opts { gap: 12px; }
+  .tv .party-opts .field > label { margin-bottom: 6px; }
+  .tv .party-opts .seg button { padding: 9px; }
+
+  /* ---------- friends: on a TV you host, so "Create a room" comes first ---------- */
+  .tv #online-body:not(:has(.room-code)) { max-width: 920px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 26px; row-gap: 14px;
+    grid-auto-flow: row dense; align-items: start; }
+  .tv #online-body .on-create { grid-column: 1; grid-row: 1 / span 6; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .tv #online-body .on-create > :is(h3, #on-vocab, .start-btn) { grid-column: 1 / -1; }
+  .tv #online-body .on-create h3 small { font-family: var(--font); font-weight: 700; font-size: .85rem; color: var(--muted); }
+  .tv #online-body .on-create .seg button { min-width: 0; padding: 8px 4px; font-size: .9rem; }
+  .tv #online-body .on-create .field > label { margin-bottom: 5px; }
+  .tv #online-body:not(:has(.room-code)) > :not(.on-create) { grid-column: 2; margin: 0; }
+  .tv #online-body .intro-text { text-align: left; }
+  /* lobby: code + big QR on the left, players on the right */
+  .tv #online-body:has(.room-code) { max-width: 920px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; row-gap: 8px; align-items: start; }
+  .tv #online-body .room-code { grid-column: 1; grid-row: 1 / 5; }
+  .tv #online-body .room-chips { grid-column: 1; grid-row: 5; }
+  .tv #online-body:has(.room-code) > :not(.room-code, .room-chips) { grid-column: 2; margin: 0; }
+  .tv .room-code b i { width: 40px; height: 48px; font-size: 1.6rem; }
+  .tv .room-qr svg, .tv .room-qr:empty { width: 200px; height: 200px; }
+  .tv .room-qr-wrap small { font-size: .95rem; }
+}
+
+/* ==========================================================================
+   In a round: the tree fills the left, letters + keyboard sit in a column on the right.
+   ========================================================================== */
+.tv .kbd { display: flex; }
+.tv .key { position: relative; }
+.tv .key:focus { outline: 3px solid #fff; outline-offset: 1px; background: var(--gold); color: #2a2018; transform: scale(1.16); box-shadow: 0 0 18px rgba(255, 215, 106, .7); z-index: 2; }
+.tv .key.cur:focus { background: #d9c48a; }
+.tv .tile:focus { outline: 4px solid var(--gold); outline-offset: 2px; transform: translateY(-5px) scale(1.06); }
+.tv .node:focus { outline: none; }
+.tv .node:focus .ring { stroke: var(--gold); stroke-width: 6; stroke-dasharray: none; }
+.tv .node:focus .card { filter: drop-shadow(0 0 10px rgba(255, 215, 106, .9)); }
+.tv .node.crown:focus .card { stroke: var(--gold); stroke-width: 5; }
+.tv .word-card button:focus { transform: none; }
+.tv .hud-top { top: 0; padding: calc(var(--sy) - 4px) var(--sx) 0; }
+.tv .pt-words { font-size: 1.5rem; padding: 4px 18px; }
+.tv .pt-meta { font-size: .95rem; margin-top: 5px; }
+.tv .hud-score { padding: 6px 14px; }
+.tv .hud-score b { font-size: 1.4rem; }
+.tv .hud-score small { font-size: .85rem; }
+.tv .hp { font-size: .9rem; }
+.tv .tk { font-size: .95rem; }
+.tv .dock-status { font-size: 1rem; }
+.tv .timebar { height: 6px; }
+.tv .timebar span { right: var(--sx); top: auto; bottom: -30px; font-size: 1rem; }
+.tv .power { font-size: 1.05rem; }
+.tv .coach { font-size: 1rem; }
+
+@media (orientation: landscape) {
+  .tv .dock { left: auto; right: var(--sx); top: 84px; bottom: var(--sy); transform: none; width: 430px; padding: 0; justify-content: flex-end; }
+  .tv .ticker { left: calc((100% - 430px - var(--sx)) / 2 + 12px); }
+  .tv .word-card { max-height: 34vh; overflow: auto; }
+  .tv .clear-btn { right: -46px; }
+  /* A–Z keyboard (7 across): bigger keys, nothing more than a few presses away. */
+  .tv .kbd.abc { padding: 8px; gap: 7px; }
+  .tv .kbd.abc .kb-row { gap: 7px; justify-content: flex-start; }
+  .tv .kbd.abc .key { flex: none; width: 50px; max-width: none; height: 48px; font-size: 1.3rem; }
+  .tv .kbd.abc .key.wide { width: 107px; }
+}
+
+/* --- fine-tuning --- */
+.tv .howto-list li p { margin: 0; line-height: 1.35; }
+.tv .howto-list li b { color: var(--gold); }
+.tv[data-screen="game"] .tv-legend { gap: 16px; font-size: .9rem; }
+@media (orientation: landscape) {
+  .tv .menu-demo { margin-top: 14px; }
+  .tv .party-opts .seg button { min-width: 0; }
+  .tv #online-body .on-create .vocab-seg small { display: none; }
+  .tv #online-body .on-create .vocab-seg button { padding: 6px 4px; }
+  .tv #online-body .on-create .start-btn { padding: 12px; }
+  .tv #online-body:not(:has(.room-code)) { padding-bottom: 60px; }
+}

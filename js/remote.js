@@ -9,7 +9,7 @@
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([type=hidden]):not([disabled]), textarea, summary, [data-nav]';
 const DIRS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
-const visible = (el) => {
+export const visible = (el) => {
   if (el.closest('[hidden], .collapsed, [inert]')) return false;
   const r = el.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return false;
