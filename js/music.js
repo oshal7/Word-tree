@@ -1,0 +1,106 @@
+// Background music: four looping layers of one original piece ("Garden Stroll", made by
+// scripts/music/make-music.py), started together and mixed live so the music follows the game:
+//   menu  → soft pad + kalimba, with the melody
+//   game  → the groove (bass, kick, shaker) comes in; the melody joins as the tree nears the Crown;
+//           hi-hats and stabs ("rush") join in the last 30 seconds or one letter from the Crown.
+// Files are loaded only once the player has tapped something (browsers need a gesture for sound).
+import { store } from './storage.js';
+import { audioContext } from './audio.js';
+
+const LAYERS = ['bed', 'groove', 'melody', 'rush'];
+const LOOP = 38.4; // seconds — must match make-music.py
+const PRE = 0.5;   // pre-roll in each file
+const VOLUME = 0.5; // music sits under the sound effects
+const SCENES = {
+  menu: { bed: 1, groove: 0, melody: 0.85, rush: 0 },
+  game: { bed: 0.85, groove: 1, melody: 0, rush: 0 },
+};
+
+let ctx = null, master = null, gains = {}, started = false, loading = null;
+let scene = 'menu', drive = { melody: 0, rush: 0 }, ducked = false;
+
+const enabled = () => store.get().music !== false;
+
+function decode(buf) {
+  return new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p?.then) p.then(res, rej); });
+}
+
+async function boot() {
+  ctx = audioContext();
+  if (!ctx) return;
+  master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+  const buffers = await Promise.all(LAYERS.map(async (k) => {
+    const r = await fetch(new URL(`../audio/music-${k}.mp3`, import.meta.url));
+    if (!r.ok) throw new Error('music ' + r.status);
+    return decode(await r.arrayBuffer());
+  }));
+  const at = ctx.currentTime + 0.1;
+  LAYERS.forEach((k, i) => {
+    const g = gains[k] = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(master);
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[i];
+    src.loop = true;
+    src.loopStart = PRE;
+    src.loopEnd = Math.min(buffers[i].duration, PRE + LOOP);
+    src.connect(g);
+    src.start(at, PRE); // all layers start on the same sample, so they stay in lockstep
+  });
+  started = true;
+  apply(2.5);
+}
+
+/** Fade every layer toward where the current scene wants it. */
+function apply(fade = 1.2) {
+  if (!started) return;
+  const t = ctx.currentTime;
+  const want = SCENES[scene] || SCENES.menu;
+  for (const k of LAYERS) {
+    const v = scene === 'game' && (k === 'melody' || k === 'rush') ? drive[k] : want[k];
+    gains[k].gain.setTargetAtTime(v, t, fade / 3);
+  }
+  const vol = enabled() ? VOLUME * (ducked ? 0.35 : 1) : 0;
+  master.gain.setTargetAtTime(vol, t, fade / 3);
+}
+
+export const music = {
+  /** Call on any user gesture: the first one loads and starts the music (if it's switched on). */
+  unlock() {
+    if (!enabled() || loading) { if (ctx?.state === 'suspended' && !document.hidden) ctx.resume(); return; }
+    loading = boot().catch(() => { loading = null; });
+  },
+  /** 'menu' or 'game'. */
+  scene(name) {
+    if (scene === name) return;
+    scene = name;
+    if (name === 'game') drive = { melody: 0, rush: 0 };
+    apply(name === 'game' ? 1.5 : 2.5);
+  },
+  /** In game: how close the tree is (0..1) and whether it's the final stretch. */
+  drive({ progress = 0, rush = false }) {
+    const melody = progress > 0 ? 0.6 + 0.4 * progress : 0;
+    const r = rush ? 1 : 0;
+    if (Math.abs(melody - drive.melody) < 0.04 && r === drive.rush) return;
+    drive = { melody, rush: r };
+    apply(2);
+  },
+  /** Quieter while paused / a dialog is up. */
+  duck(on) { if (ducked !== on) { ducked = on; apply(0.6); } },
+  /** Settings switch. */
+  setEnabled(on) {
+    store.set({ music: on });
+    if (on) { this.unlock(); apply(1); } else apply(0.5);
+  },
+  get enabled() { return enabled(); },
+  /** For tests: what's playing. */
+  get state() { return { started, scene, drive, ctx: ctx?.state, gains: Object.fromEntries(LAYERS.map(k => [k, +(gains[k]?.gain.value ?? 0).toFixed(2)])), master: +(master?.gain.value ?? 0).toFixed(2) }; },
+};
+
+// Pause with the app / tab.
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) ctx.suspend?.(); else if (enabled() || store.get().sound) ctx.resume?.();
+});

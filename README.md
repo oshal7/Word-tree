@@ -72,35 +72,37 @@ See **[marketing/README.md](marketing/README.md)**.
 - **Warmth**: dots above each word count letters already in the Crown's position; warmer words glow orange. Matching letters are underlined.
 - **Dead ends**: a word with no unused one-letter neighbours dims automatically.
 - **Live cursors**: each player's cursor sits on the word they're working from, so every action is visible before it happens.
-- **Activity feed**: every word, steal, prune, freeze and hint is logged. Click an entry to fly the camera to that word.
+- **Activity feed**: every word, steal and hint is logged. Click an entry to fly the camera to that word.
 - **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
 
 ### Play with Friends (online rooms)
 Menu → **👥 Friends**. Create a room (Race or Co-op · **Easy / Moderate / Very difficult** · word level · timer · 2–5 players) and share the 5-character code or the invite link (`…/Word-tree/?room=CODE`). Friends join from the website or the Android app. The host starts each round, and everyone follows into the next one automatically.
 
-How it works: rooms are **peer-to-peer** (WebRTC via [PeerJS](https://peerjs.com)), so there's no game server to run. The host's device runs the real game engine (`js/engine.js`) and is the referee. Guests send moves and receive compact state snapshots (`js/netgame.js`), so the tree, scores, prunes, freezes and wins are identical on every screen. The free PeerJS matchmaking service only introduces the devices. To self-host it, run `npx peerjs --port 9000` and open the game with `?peer=yourhost:9000`.
+How it works: rooms are **peer-to-peer** (WebRTC via [PeerJS](https://peerjs.com)), so there's no game server to run. The host's device runs the real game engine (`js/engine.js`) and is the referee. Guests send moves and receive compact state snapshots (`js/netgame.js`), so the tree and the winner are identical on every screen. The free PeerJS matchmaking service only introduces the devices. To self-host it, run `npx peerjs --port 9000` and open the game with `?peer=yourhost:9000`.
 
 Limits: everyone needs an internet connection. Some strict networks (certain mobile carriers or office firewalls) block direct peer-to-peer connections; adding a TURN relay server would fix that. If the host leaves, the room closes.
 
 ### Timer on or off
 Every round is timed by default. On the "Ready?" screen before a round, switch the **Timer** off to play at your own pace (press `T` on a keyboard). In Bot Duel, choose **No timer**. The round then lasts until someone reaches the Crown, and the choice is remembered. Forest Run and the Blitz twist are always timed because they're built around the clock.
 
-### Scoring
-Every word scores (+ warmth gained, **BRIDGE** bonus when the tree gets closer to the Crown, steals, Crown bonus). Words within 4s of each other build a **combo** (×2…×5). **Fruit** ripens on random words: first to build from it gets points, a hint or time. Results show your best combo, bridges, personal best and a **near-miss** reveal.
+### Results
+Kept to what matters: your **time**, **your path** (Root → Crown) and the **shortest path**, with a ✓ when yours was the shortest. Tap any word for its meaning. (There are no points, combos or fruit: the game is about the words.)
 
 ### More modes
 - **🌲 Forest Run**: endless; every Crown adds time to your bank, and trees get harder; skip for −15s.
-- **🌀 Weekly Twist**: Fog (words fade), Blitz (60s, double points) or Locked Letter. Same puzzle for everyone that week.
-- **Bot personalities**: Juno steals branches, Odile prunes, Ravi is fast, Pip is sleepy. They taunt you in the ticker.
+- **🌀 Weekly Twist**: Fog (words fade), Blitz (60s) or Locked Letter. Same puzzle for everyone that week.
+- **Bot personalities**: Juno steals branches, Odile is sharp, Ravi is fast, Pip is sleepy. They taunt you in the ticker.
 
-### Powers
-| Key | Power | Effect |
-|---|---|---|
-| `1` | 💡 Hint Pulse | Highlights the most promising open word. |
-| `2` | ⤴ 2-Letter Leap | Your next word may change two letters. |
-| `3` | 🌱 Seed Drop | Reveals a stepping-stone word mid-board to build toward. |
-| `4` | ✂ Prune *(race)* | Removes a rival's unbranched tip word. |
-| `5` | ❄ Freeze *(race)* | Locks one of your words for 10s so nobody can build on it. |
+### Hints (unlimited)
+There are no special powers, just **💡 Hint**, as often as you like (key `1`):
+1. First tap: selects the best word to grow from and lights up **the letter to change**.
+2. Second tap: also lights up **the new letter** on the keyboard.
+
+### Dictionary
+Tap any word on the tree (or 📖) to see what it means, with an example and a 🔊 button. It works during the round and on the results screen. Definitions come from WordNet and are downloaded the first time you ask.
+
+### Music
+An original, adaptive soundtrack ("Garden Stroll", F major, 100 BPM) made of four layers that loop seamlessly and are mixed live (`js/music.js`): pad + kalimba and the marimba melody on the menus; in a round, a bass-and-percussion groove, with the melody fading in as the tree gets closer to the Crown and hi-hats for the last 30 seconds or one letter from the Crown. Paused games duck the music. Switch it off in ⚙ Settings (separately from sound effects). The audio is synthesized from code: `python3 scripts/music/make-music.py audio` rebuilds the files.
 
 ### Word level (vocabulary)
 Not everyone playing is a native English speaker, so vocabulary is a separate setting from puzzle difficulty. It's chosen in ⚙ Settings, in Custom game or in Bot Duel:
@@ -111,11 +113,11 @@ Not everyone playing is a native English speaker, so vocabulary is a separate se
 | 📘 **Everyday** | Common words most readers know (default). |
 | 🎓 **Advanced** | Rich vocabulary, so rarer words appear. |
 
-The word level picks the Root/Crown words, the words bots play, what Hint Pulse and Seed Drop point to, and the solution shown at the end. Players may always type any real word they know. Each level has its own Daily Tree. You can combine levels freely, e.g. a Hard 5-letter puzzle with Simple words.
+The word level picks the Root/Crown words, the words bots play, what Hint suggests, and the solution shown at the end. Players may always type any real word they know. Each level has its own Daily Tree. You can combine levels freely, e.g. a Hard 5-letter puzzle with Simple words.
 
 ### Difficulty
-- **Easy**: 4-letter words with many routes. Warmth on. A free Leap sprouts after 15s with no growth.
-- **Medium**: 4-letter bridge puzzles with narrow bottlenecks. One Leap per round.
+- **Easy**: 4-letter words with many routes. Warmth on.
+- **Medium**: 4-letter bridge puzzles with narrow bottlenecks.
 - **Hard**: 5-letter words with warmth hidden.
 
 ### Controls
@@ -123,17 +125,17 @@ Designed phone-first: during a round the system keyboard never opens, so the tre
 - **Swap (2 taps):** the word you're building from is shown as big tiles. Tap a letter, then a new letter on the built-in game keyboard; if that makes a real word it grows instantly.
 - **Type:** type any whole word. It grows as soon as it's valid, attached to the selected word or the best matching word on the tree.
 - Tap a word on the tree to build from it. After you place a word you keep building from it.
-- Keyboard: type freely, `←`/`→` + a letter swaps, `Tab` picks another word, `Esc` clears, `1`–`5` powers.
+- Keyboard: type freely, `←`/`→` + a letter swaps, `Tab` picks another word, `Esc` clears, `1` hint.
 - No zoom buttons: the camera follows the tree on its own and only re-zooms when it really has to. Pinch or drag to look around; it resumes following after 5s.
 - Time is a thin bar at the top. A one-line ticker reports what other players did, including "⚠ Mira is one letter from the Crown!" alerts. There are no pop-up toasts.
 
 ## Content
 
-- **Campaign**: 30 handcrafted levels in 3 chapters (Seedling → Sapling → Ancient Grove). Each level teaches one idea (warmth, hints, co-op, racing, Leap, Seed Drop, Prune/Freeze) and has 3 stars: reach the Crown, finish within *par + slack* steps, and beat the clock.
+- **Campaign**: 30 handcrafted levels in 3 chapters (Seedling → Sapling → Ancient Grove). Each level teaches one idea (warmth, hints, co-op, racing) and has 3 stars: reach the Crown, finish within *par + slack* steps, and beat the clock.
 - **Daily Tree**: the same seeded puzzle for everyone each day, with a shareable emoji result.
 - **Quick Play**: pick a mode, difficulty, 1–8 players, bot skill and time limit, or enter your own Root/Crown pair.
 
-Bots (Sprout / Rookie / Skilled / Expert) stand in for other players. They know only everyday words, see a limited slice of the options each turn, take human-like thinking time, and telegraph their move with a cursor. Race bots also use Prune and Freeze.
+Bots (Sprout / Rookie / Skilled / Expert) stand in for other players. They know only everyday words, see a limited slice of the options each turn, take human-like thinking time, and telegraph their move with a cursor.
 
 ## Project layout
 

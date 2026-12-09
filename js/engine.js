@@ -3,7 +3,7 @@
 import { getDict, hamming, matches } from './dict.js';
 
 export const DIFFICULTY = {
-  easy:   { label: 'Easy',   warmth: true,  leapMode: 'stall', stallMs: 15000 },
+  easy:   { label: 'Easy',   warmth: true,  leapMode: 'one' },
   medium: { label: 'Medium', warmth: true,  leapMode: 'one' },
   hard:   { label: 'Hard',   warmth: false, leapMode: 'one' },
 };
@@ -395,6 +395,25 @@ export class Game extends Emitter {
       if (!best || d < best.d || (d === best.d && this.warmth(n.word) > this.warmth(best.n.word))) best = { n, d };
     }
     return best;
+  }
+
+  /**
+   * Hint for any moment: the most promising word to build from and the best one-letter move from it.
+   * Returns { node, word, pos, steps } (pos = the letter to change) or null.
+   */
+  suggestMove(playerId = null) {
+    const best = this.bestOpenNode(playerId);
+    if (!best) return null;
+    const n = best.n;
+    let word = null, wd = Infinity;
+    for (const w of this.openMoves(n.word)) {
+      let d = this.levelDist.get(w) ?? ((this.targetDist.get(w) ?? Infinity) + 2);
+      if (this.preferred && !this.preferred.has(w)) d += 0.5; // Simple words first on the Simple level
+      if (d < wd) { wd = d; word = w; }
+    }
+    if (!word) return null;
+    const pos = [...n.word].findIndex((c, i) => c !== word[i]);
+    return { node: n, word, pos, steps: best.d };
   }
 
   useHint(playerId) {

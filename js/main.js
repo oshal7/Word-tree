@@ -1,4 +1,4 @@
-import { Game, POWER_INFO, DIFFICULTY, FRUIT, COMBO_MS } from './engine.js';
+import { Game, DIFFICULTY, COMBO_MS } from './engine.js';
 import { Bot, BOT_NAMES, BOT_SKILL, PERSONAS } from './bots.js';
 import { Board } from './board.js';
 import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS, WORD_LEVELS, weeklyTwist, RUN, runDifficulty } from './levels.js';
@@ -8,6 +8,8 @@ import { lookup, prefetchDefs, canSpeak, speak } from './defs.js';
 import { HostRoom, GuestRoom, cleanCode } from './net.js';
 import { snapshot, applySnapshot, trackEffects } from './netgame.js';
 import { sfx, haptic } from './audio.js';
+import { mountDemo } from './demo.js';
+import { music } from './music.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -17,16 +19,19 @@ const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Mat
 
 const COLORS = ['#5ee6a8', '#ff8fab', '#7cc8ff', '#ffb84d', '#c39bff', '#ff6b6b', '#9be15d', '#4dd6d6'];
 const MODE_LABEL = { solo: 'Solo', coop: 'Co-op Swarm', race: 'Branch Race' };
-const POWER_ORDER = ['hint', 'leap', 'seed', 'prune', 'freeze'];
-const POWER_ICON = { hint: '💡', leap: '⤴', seed: '🌱', prune: '✂', freeze: '❄' };
+const POWER_ORDER = ['hint']; // the only power left: unlimited hints
 
 // ======================================================================
 // Screens
 // ======================================================================
+let homeDemo = null;
 function show(id) {
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${id}`;
   document.body.dataset.screen = id;
-  if (id === 'home') renderHome();
+  // The example tree only animates while it's on screen.
+  homeDemo?.stop(); howtoDemo?.stop();
+  music.scene(id === 'game' ? 'game' : 'menu');
+  if (id === 'home') { renderHome(); (homeDemo ||= mountDemo($('#home-demo'), { reducedMotion: () => !!store.get().reducedMotion })).play(); }
   if (id === 'play') playStep('level');
   if (id === 'modes') renderModes();
   if (id === 'settings') renderSettings();
@@ -114,8 +119,8 @@ function renderHome() {
 }
 function renderModes() {
   const s = store.get();
-  const bestRun = s.best?.run || 0;
-  $('#home-run-sub').textContent = bestRun ? `Best ${bestRun}` : 'Endless';
+  const bestRun = s.best?.runTrees || 0;
+  $('#home-run-sub').textContent = bestRun ? `Best ${bestRun} trees` : 'Endless';
   const tw = weeklyTwist(new Date(), vocab());
   $('#home-twist-ico').textContent = tw.icon;
   $('#home-twist-name').textContent = tw.name;
@@ -127,6 +132,7 @@ function renderSettings() {
   vocabPicker($('#vocab-home'), renderSettings);
   $('#player-name').value = s.name === 'You' ? '' : s.name;
   $('#player-name').placeholder = 'Your name';
+  $('#toggle-music').setAttribute('aria-checked', s.music !== false);
   $('#toggle-sound').setAttribute('aria-checked', !!s.sound);
   $('#toggle-haptics').setAttribute('aria-checked', s.haptics !== false);
   $('#toggle-motion').setAttribute('aria-checked', !!s.reducedMotion);
@@ -134,6 +140,9 @@ function renderSettings() {
 }
 $('#player-name').addEventListener('input', (e) => store.set({ name: e.target.value.trim().slice(0, 12) || 'You' }));
 $('#toggle-sound').addEventListener('click', () => { store.set({ sound: !store.get().sound }); renderSettings(); });
+$('#toggle-music').addEventListener('click', () => { music.setEnabled(store.get().music === false); renderSettings(); });
+// Browsers only allow sound after a tap or key press: the first one starts the music.
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { sfx.unlock(); music.unlock(); }, { capture: true, passive: true });
 $('#toggle-haptics').addEventListener('click', () => { store.set({ haptics: store.get().haptics === false }); haptic('medium'); renderSettings(); });
 $('#toggle-motion').addEventListener('click', () => { store.set({ reducedMotion: !store.get().reducedMotion }); applyMotion(); renderSettings(); });
 function applyMotion() { document.body.classList.toggle('reduced-motion', !!store.get().reducedMotion); }
@@ -320,21 +329,24 @@ function finishRun(r) {
   const run = r.spec.run, g = r.game;
   const s = store.get();
   s.best ||= {};
-  const prev = s.best.run || 0;
-  const best = run.score > prev;
-  if (best) s.best.run = run.score;
+  const prev = s.best.runTrees || 0;
+  const best = run.solved > prev;
+  if (best) s.best.runTrees = run.solved;
   s.stats.played++; s.stats.words += run.words;
   store.save();
   sfx.lose(); haptic('warn');
-  const nm = g.nearMiss();
   setTimeout(() => {
     if (round !== r) return;
     openModal(`<div class="results">
       <div class="res-emoji">🌲</div>
       <h2>Forest Run over</h2>
-      <div class="score-line ${best ? 'best' : ''}"><div class="sc-main"><b>${run.score}</b><small>points${best ? ' · <span class="gold">NEW BEST!</span>' : prev ? ` · best ${prev}` : ''}</small></div>
-        <div class="sc-bits"><span>🌳 ${run.solved} tree${run.solved === 1 ? '' : 's'} solved</span><span>🔥 Best combo ×${run.bestCombo}</span><span>🌉 ${run.bridges} bridges</span><span>✏️ ${run.words} words</span></div></div>
-      ${nm?.path ? `<div class="near-miss">Last tree: <b>${up(g.root)} → ${up(g.target)}</b>. ${nm.d === 1 ? `<b>${up(nm.node.word)}</b> was one letter away!` : `From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}`}</div>` : ''}
+      <div class="res-stats3">
+        <div><small>Trees</small><b>${run.solved}</b></div>
+        <div><small>Words</small><b>${run.words}</b></div>
+        <div><small>Best</small><b>${Math.max(prev, run.solved)}</b></div>
+      </div>
+      ${best && run.solved ? '<p class="gold">New best run!</p>' : ''}
+      <section class="res-words"><h4>Last tree · shortest path</h4><div class="chain">${g.parPath.map(w => `<span class="chain-w par">${up(w)}</span>`).join('<i>›</i>')}</div></section>
       <div class="modal-actions"><button class="btn ghost" id="r-menu" data-cancel>Menu <kbd class="k">Esc</kbd></button><button class="btn ghost" id="r-view">View tree</button><button class="btn primary" id="r-run" data-primary>Run again ▶ <kbd class="k">↵</kbd></button></div>
     </div>`, { dismissable: false });
     $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); show('home'); };
@@ -666,32 +678,19 @@ function duelScoreboard(spec, lastWinner) {
 
 // ---------- how to ----------
 function tiles(w, cls = '', hi = []) { return `<span class="mini-word ${cls}">${[...w].map((c, i) => `<i class="${hi.includes(i) ? 'chg' : ''}">${up(c)}</i>`).join('')}</span>`; }
+let howtoDemo = null;
 function renderHowTo() {
   $('#howto').innerHTML = `
-  <article class="card-sec">
-    <h3>Reach the 👑 Crown</h3>
-    <div class="demo">${tiles('harm', 'root')}<span class="arrow">→</span>${tiles('free', 'crown')}</div>
-  </article>
-  <article class="card-sec">
-    <h3>Change one letter</h3>
-    <div class="demo">${tiles('harm')}<span class="arrow">→</span>${tiles('hard', '', [3])}<span class="arrow">→</span>${tiles('herd', '', [1])}</div>
-    <p>Tap a letter, then a new letter. Any word on the tree can grow.</p>
-  </article>
-  <article class="card-sec">
-    <h3>Good to know</h3>
-    <ul class="rules short">
-      <li>🔥 Dots = letters already right</li>
-      <li>📖 Long-press a word for its meaning</li>
-      <li>⚡ Fast words = combos</li>
-      <li>⏱ Timer can be switched off</li>
-    </ul>
-  </article>
-  <article class="card-sec">
-    <h3>Powers</h3>
-    <div class="power-list compact">${POWER_ORDER.map(k => `<div><span class="p-ico">${POWER_ICON[k]}</span><b>${POWER_INFO[k].name}</b><p>${POWER_INFO[k].desc}</p></div>`).join('')}</div>
-  </article>
-  <button class="btn big primary" id="howto-play">Play now ▶</button>`;
-  $('#howto-play').onclick = () => { show('home'); playNow(); };
+  <div class="howto-demo" id="howto-demo"></div>
+  <ul class="howto-list">
+    <li><span>👆</span>Tap a letter, then a new letter</li>
+    <li><span>🌳</span>Grow from any word on the tree</li>
+    <li><span>💡</span>Stuck? Tap Hint — as often as you like</li>
+    <li><span>📖</span>Tap a word to see its meaning</li>
+  </ul>
+  <button class="btn big primary" id="howto-play">Play ▶</button>`;
+  howtoDemo = mountDemo($('#howto-demo'), { reducedMotion: () => !!store.get().reducedMotion });
+  $('#howto-play').onclick = () => show('play');
 }
 
 // ======================================================================
@@ -789,8 +788,6 @@ function openIntro(spec) {
   const par = d.shortestPath(spec.root, spec.target).length - 1;
   const name = store.get().name;
   const players = [{ name, color: COLORS[0], you: true }, ...spec.bots.map((b, i) => ({ name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], skill: b.skill }))];
-  const powers = Object.entries(spec.powers).filter(([, v]) => v > 0);
-  const stallLeap = DIFFICULTY[spec.difficulty].leapMode === 'stall';
   openModal(`
     <div class="intro">
       <div class="intro-kicker">${spec.kind === 'campaign' ? `Level ${spec.levelIndex + 1}` : esc(spec.name)} · ${spec.kind === 'duel' ? `Best of ${spec.series.best}` : MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label}</div>
@@ -801,7 +798,6 @@ function openIntro(spec) {
       ${spec.kind === 'duel' ? duelScoreboard(spec) : ''}
       <div class="intro-grid">
         <div ${players.length < 2 ? 'hidden' : ''}><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Team'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
-        <div><h4>Powers</h4><div class="intro-powers">${powers.map(([k, v]) => `<span title="${esc(POWER_INFO[k].name + ' — ' + POWER_INFO[k].desc)}">${POWER_ICON[k]} ×${v}</span>`).join('') || '<span>None</span>'}</div></div>
       </div>
       <div class="intro-meta"><span>🎯 Par ${par}</span><span>${DIFFICULTY[spec.difficulty].label}</span></div>
       ${timerToggle(spec)}
@@ -844,24 +840,25 @@ function startRound(spec) {
   if (round) endRoundCleanup();
   show('game');
   const clock = makeClock();
-  const you = { id: 'you', name: store.get().name || 'You', color: COLORS[0], isBot: false, powers: { ...spec.powers } };
+  const HINTS = { hint: 999 }; // unlimited: hints are help, not a resource
+  const you = { id: 'you', name: store.get().name || 'You', color: COLORS[0], isBot: false, powers: { ...HINTS } };
   // Online: every device lists the same players (same colours); each calls itself 'you'.
   const netPlayers = spec.online ? spec.online.players.map((p, i) => ({
-    id: p.gid === (room?.me || 'h') ? 'you' : p.gid, name: p.name, color: COLORS[i], isBot: false, online: true, powers: { ...spec.powers },
+    id: p.gid === (room?.me || 'h') ? 'you' : p.gid, name: p.name, color: COLORS[i], isBot: false, online: true, powers: { ...HINTS },
   })) : null;
   const botPlayers = netPlayers ? [] : spec.bots.map((b, i) => ({
     id: `bot${i}`, name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], isBot: true, skill: b.skill,
-    powers: spec.mode === 'race' ? { prune: 1, freeze: 1 } : {},
+    powers: {},
   }));
   const game = new Game({
     root: spec.root, target: spec.target, mode: spec.mode === 'solo' ? 'coop' : spec.mode, difficulty: spec.difficulty,
     timeLimitMs: spec.untimed ? 0 : spec.time * 1000, players: netPlayers || [you, ...botPlayers], now: clock.now, remote: !!spec.online && room?.role === 'guest', vocab: spec.vocab || vocab(),
-    twist: spec.twist || null, lockPos: spec.lockPos,
+    twist: spec.twist || null, lockPos: spec.lockPos, fruit: false,
   });
   game.displayMode = spec.mode;
   const r = round = {
     spec, game, clock, run: spec.run || null, selected: null, typed: '', swapPos: null, cycleIdx: 0, targeting: null,
-    raf: 0, last: performance.now(), lastSec: null, ended: false, warned: new Set(),
+    raf: 0, last: performance.now(), lastSec: null, ended: false, warned: new Set(), hint: null, hints: 0,
   };
 
   $('#hud-root').textContent = up(spec.root);
@@ -947,7 +944,7 @@ function loop(t) {
   // Time is a thin progress bar, not a clock to read. Untimed rounds hide it entirely.
   if (!g.timed) {
     const sec = Math.floor(g.elapsed / 1000);
-    if (sec !== r.lastSec) { r.lastSec = sec; r.board.refreshStates(); renderPowers(); }
+    if (sec !== r.lastSec) { r.lastSec = sec; r.board.refreshStates(); renderPowers(); driveMusic(r, Infinity); }
     r.raf = requestAnimationFrame(loop);
     return;
   }
@@ -965,8 +962,17 @@ function loop(t) {
     if (sec <= 5 && sec > 0 && playing) sfx.tick();
     r.board.refreshStates(); // locks expiring etc.
     renderPowers();
+    driveMusic(r, rem);
   }
   r.raf = requestAnimationFrame(loop);
+}
+/** Music follows the round: the melody joins as the tree nears the Crown; the rush layer for the final stretch. */
+function driveMusic(r, remMs) {
+  const g = r.game;
+  if (g.status !== 'playing') return;
+  const start = g.targetDist.get(g.root) || 1;
+  const progress = Math.max(0, Math.min(1, 1 - g.bestDist / start));
+  music.drive({ progress, rush: g.bestDist <= 1 || remMs < 30000 });
 }
 
 function endRoundCleanup() {
@@ -990,6 +996,7 @@ function bindGameEvents(r) {
     if (node.wasSeed) r.board.seedConsumed(node.word);
     const parent = g.node(node.parentId);
     const isYou = player.id === 'you';
+    if (isYou) r.hint = null;
     if (isYou) { sfx.place(g.warmth(node.word) / g.len); haptic('light'); } else sfx.other();
     const warm = g.showWarmth() ? ` <span class="pips-txt">${'●'.repeat(g.warmth(node.word))}${'○'.repeat(g.len - g.warmth(node.word))}</span>` : '';
     const steal = g.mode === 'race' && parent.owner && parent.owner !== player.id ? ` <em>built on ${parent.owner === 'you' ? 'your' : esc(g.player(parent.owner).name) + "'s"} branch!</em>` : '';
@@ -1050,9 +1057,6 @@ function bindGameEvents(r) {
   });
   g.on('score', ({ player, node, points, combo, bridge, fruit }) => {
     const isYou = player.id === 'you';
-    const label = `${isYou ? '' : player.name + ' '}+${points}${combo > 1 ? ` ×${combo}` : ''}`;
-    r.board.scoreFx(node, label, player.color, isYou && (combo >= 3 || bridge));
-    if (isYou && combo > 1) sfx.combo(combo);
     if (bridge) {
       if (!isYou) taunt(player, 'bridge', 0.35);
       r.board.bridgeFx(node);
@@ -1061,19 +1065,7 @@ function bindGameEvents(r) {
       // Your own bridges already pop on the board; the ticker only reports rivals'.
       if (!isYou) ticker(`🌉 ${name(player)} built a bridge · ${g.frontier} to go`, player.color);
     }
-    if (fruit) {
-      r.board.clearFruit(node.parentId, true);
-      sfx.fruit();
-      if (isYou) { haptic('medium'); ticker(`${FRUIT[fruit].icon} You picked the fruit: <b>${FRUIT[fruit].label}</b>`, '#9be15d'); }
-      else ticker(`${FRUIT[fruit].icon} ${name(player)} grabbed the fruit (${FRUIT[fruit].label})`, player.color);
-    }
-    renderScore();
   });
-  g.on('fruit', ({ node, fruit }) => {
-    r.board.setFruit(node.id, FRUIT[fruit.type].icon);
-    ticker(`${FRUIT[fruit.type].icon} Fruit ripened on <b>${up(node.word)}</b> — build from it first!`, '#9be15d');
-  });
-  g.on('fruit-gone', ({ nodeId }) => r.board.clearFruit(nodeId));
   g.on('tension', ({ dist }) => {
     r.board.setTension(dist);
     if (dist === 1) { sfx.heartbeat(); haptic('heavy'); }
@@ -1142,7 +1134,7 @@ function renderPlayers() {
   const strip = ranked.slice(0, 4);
   if (!strip.some(p => p.id === 'you')) strip.push(g.player('you'));
   $('#hud-players').innerHTML = g.players.length > 1 ? strip.map(p =>
-    `<span class="hp" style="--c:${p.color}" title="${esc(p.name)}: ${p.score} points"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i><b>${p.score}</b></span>`).join('') : '';
+    `<span class="hp" style="--c:${p.color}" title="${esc(p.name)}: ${p.placed} words"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i><b>${p.placed}</b></span>`).join('') : '';
   renderScore();
 }
 $('#online-back').addEventListener('click', () => { if (room) leaveRoom(); show('home'); });
@@ -1161,6 +1153,7 @@ function renderScore() {
 }
 /** Combo meter: shows ×N and drains over COMBO_MS — place another word before it empties. */
 function renderCombo() {
+  return; // combos are no longer shown — the game keeps to words, hints and the Crown
   const r = round; if (!r) return;
   const me = r.game.player('you');
   const left = 1 - (r.game.now() - me.lastPlaceAt) / COMBO_MS;
@@ -1175,14 +1168,14 @@ function renderCombo() {
 
 // ---------- dictionary: meanings on demand ----------
 /** HTML for a word's meaning (shared by the in-game card and the results page). */
-async function meaningHtml(word) {
+async function meaningHtml(word, shown = 2) {
   let e;
   try { e = await lookup(word); } catch { return `<p class="wc-none">Couldn't load the dictionary. Try again in a moment.</p>`; }
   const head = `<div class="wc-head"><b class="wc-word">${up(word)}</b>${canSpeak() ? `<button class="wc-say" data-say="${esc(word)}" aria-label="Say it">🔊</button>` : ''}
     ${e.base ? `<span class="wc-base">form of <button class="wc-link" data-word="${esc(e.base)}">${up(e.base)}</button></span>` : ''}</div>`;
   if (!e.senses.length) return head + `<p class="wc-none">No meaning available for this word yet.</p>`;
-  return head + `<ol class="wc-senses">${e.senses.map((s, i) => `<li class="${i >= 2 ? 'more' : ''}"><i>${esc(s.pos)}</i> ${esc(s.def)}${s.ex ? `<span class="wc-ex">“${esc(s.ex)}”</span>` : ''}</li>`).join('')}</ol>
-    ${e.senses.length > 2 ? '<button class="wc-more">More meanings</button>' : ''}`;
+  return head + `<ol class="wc-senses">${e.senses.map((s, i) => `<li class="${i >= shown ? 'more' : ''}"><i>${esc(s.pos)}</i> ${esc(s.def)}${s.ex ? `<span class="wc-ex">“${esc(s.ex)}”</span>` : ''}</li>`).join('')}</ol>
+    ${e.senses.length > shown || (shown === 1 && e.senses[0].ex) ? '<button class="wc-more">More</button>' : ''}`;
 }
 function wireMeaning(el) {
   el.onclick = (ev) => {
@@ -1196,7 +1189,7 @@ async function fillMeaning(el, word) {
   el.classList.remove('show-more');
   el.dataset.word = word;
   el.innerHTML = `<div class="wc-head"><b class="wc-word">${up(word)}</b></div><p class="wc-none">Looking it up…</p>`;
-  const html = await meaningHtml(word);
+  const html = await meaningHtml(word, el.id === 'word-card' ? 1 : 2);
   if (el.dataset.word !== word) return; // a newer lookup replaced this one
   el.innerHTML = html + (el.id === 'word-card' ? '<button class="icon-btn sm wc-close" aria-label="Close meaning">✕</button>' : '');
 }
@@ -1233,6 +1226,8 @@ function onNodeClick(node) {
   if (node.isTarget) return;
   r.typed = ''; r.swapPos = null;
   select(node.id);
+  // Tapping a word on the tree also tells you what it means (tap it again to close).
+  showMeaning(node.word);
 }
 
 function select(id) {
@@ -1359,6 +1354,8 @@ function updateInput() {
   });
   // Show which letter is in the slot being changed.
   $$('#kbd .key').forEach(k => k.classList.toggle('cur', swapping && base && k.dataset.key === base.word[r.swapPos]));
+  const h = r.hint && swapping && sel && r.hint.nodeId === sel.id && r.hint.pos === r.swapPos ? r.hint : null;
+  $$('#kbd .key').forEach(k => k.classList.toggle('hinted', !!(h?.letter && k.dataset.key === h.word[h.pos])));
   r.board.setCandidates(word.length ? cands.map(n => n.id) : []);
   $('#word-entry').classList.toggle('leap', leap);
   $('#word-entry').classList.toggle('swapping', swapping);
@@ -1375,6 +1372,11 @@ function updateInput() {
     if (!g.canBuildOn('you', sel)) { status(`❄ <b>${up(sel.word)}</b> is frozen — tap another word`, 'bad'); return; }
     if (!open) { status(`<b>${up(sel.word)}</b> is a dead end — tap another word`, 'bad'); return; }
     if (leap) { status('<b class="gold">⤴ Leap armed</b> — type a word that changes two letters'); return; }
+    if (h) {
+      status(h.letter ? `💡 Make <b class="gold">${up(h.word)}</b> — tap <b>${up(h.word[h.pos])}</b>`
+        : `💡 Change the <b>${up(sel.word[h.pos])}</b> in <b>${up(sel.word)}</b> <span class="muted">· 💡 again for the letter</span>`, 'info');
+      return;
+    }
     if (swapping) { status(`Change the <b>${up(sel.word[r.swapPos])}</b> in <b>${up(sel.word)}</b> → pick a new letter`); return; }
     status(TOUCH ? `Tap a letter of <b>${up(sel.word)}</b> to change it` : `Type a word, or click a letter of <b>${up(sel.word)}</b> to change it`);
     return;
@@ -1458,20 +1460,9 @@ function hotkey(k) {
 function renderPowers() {
   const r = round; if (!r) return;
   const g = r.game;
-  const me = g.player('you');
-  const keys = POWER_ORDER.filter(k => {
-    if ((k === 'prune' || k === 'freeze') && g.mode !== 'race') return false;
-    if (k === 'leap') return me.powers.leap > 0 || g.rules.leapMode === 'stall' || r.spec.powers.leap;
-    return (r.spec.powers[k] || 0) > 0;
-  });
-  const html = keys.map(k => {
-    const n = me.powers[k];
-    const active = (k === 'leap' && me.leapArmed) || r.targeting === k;
-    const disabled = n <= 0 || g.status !== 'playing';
-    return `<button class="power ${active ? 'active' : ''}" data-power="${k}" ${disabled ? 'disabled' : ''} title="${esc(POWER_INFO[k].name + ' — ' + POWER_INFO[k].desc)}">
-      <span class="p-ico">${POWER_ICON[k]}</span><span class="p-name">${POWER_INFO[k].name}</span><span class="p-n">${n > 0 ? n : ''}</span><kbd>${POWER_ORDER.indexOf(k) + 1}</kbd></button>`;
-  }).join('');
-  const skip = r.spec.kind === 'run' ? `<button class="power skip" data-power="skip" ${g.status !== 'playing' ? 'disabled' : ''} title="Skip this tree (−${RUN.skipCostMs / 1000}s)"><span class="p-ico">⏭</span><span class="p-name">Skip</span><span class="p-n">−${RUN.skipCostMs / 1000}s</span></button>` : '';
+  const off = g.status !== 'playing' ? 'disabled' : '';
+  const html = `<button class="power hint-btn" data-power="hint" ${off} title="Hint — tap again for the letter"><span class="p-ico">💡</span><span class="p-name">Hint</span></button>`;
+  const skip = r.spec.kind === 'run' ? `<button class="power skip" data-power="skip" ${off} title="Skip this tree (−${RUN.skipCostMs / 1000}s)"><span class="p-ico">⏭</span><span class="p-name">Skip</span><span class="p-n">−${RUN.skipCostMs / 1000}s</span></button>` : '';
   const el = $('#powers');
   if (el.dataset.html !== html + skip) { el.innerHTML = html + skip; el.dataset.html = html + skip; }
 }
@@ -1481,18 +1472,28 @@ $('#powers').addEventListener('click', (e) => {
 });
 
 function usePower(type) {
-  const r = round; const g = r.game;
-  if (g.status !== 'playing') return;
-  const me = g.player('you');
-  if (me.powers[type] <= 0) return;
-  if (isGuest() && type !== 'prune' && type !== 'freeze') {
-    if (type === 'leap') { g.armLeap('you', !me.leapArmed); guestAct('leap', { on: me.leapArmed }); if (me.leapArmed) { sfx.power(); r.swapPos = null; } }
-    else guestAct(type);
-  } else if (type === 'hint') { if (!g.useHint('you')) status('No promising open words to hint at right now.', 'bad'); }
-  else if (type === 'seed') { if (!g.useSeed('you')) status('No stepping stone found right now — try again soon.', 'bad'); }
-  else if (type === 'leap') { g.armLeap('you', !me.leapArmed); if (me.leapArmed) { sfx.power(); r.swapPos = null; } }
-  else if (type === 'prune' || type === 'freeze') setTargeting(r.targeting === type ? null : type);
-  renderPowers(); updateInput();
+  if (type === 'hint') giveHint();
+}
+/**
+ * Hints, as many as you like. 1st tap: lights up the best word to grow from and the letter to change.
+ * 2nd tap (same spot): also shows the new letter on the keyboard.
+ */
+function giveHint() {
+  const r = round; const g = r?.game;
+  if (!g || g.status !== 'playing') return;
+  const s = g.suggestMove('you');
+  if (!s) { status('No open words to grow from right now.', 'bad'); return; }
+  const again = r.hint && r.hint.nodeId === s.node.id && r.hint.word === s.word && r.selected === s.node.id && r.swapPos === s.pos;
+  r.hint = { nodeId: s.node.id, word: s.word, pos: s.pos, letter: again };
+  r.hints++;
+  sfx.hint(); haptic('light');
+  hideMeaning();
+  r.board.hint(s.node.id);
+  r.typed = '';
+  r.selected = null; // force re-select so the board highlights it
+  select(s.node.id);
+  r.swapPos = s.pos;
+  updateInput();
 }
 function setTargeting(type) {
   round.targeting = type;
@@ -1524,10 +1525,7 @@ const COACH = {
       : `<b>How to grow:</b> click the <b>${up(ex.from)}</b> in <b>${up(g.root)}</b> below and press <b>${up(ex.to)}</b> — or just type <b>${up(ex.next)}</b>.`;
   },
   warmth: () => '<b>Warmth:</b> dots above a word = letters already in the Crown\'s spot. Tap the warmest word and build from it!',
-  hint: () => 'Stuck? Tap <b>💡</b> to light up the most promising word.',
-  leap: () => 'Tap <b>⤴</b> to arm a 2-Letter Leap, then type a word that changes two letters. One per round!',
-  seed: () => 'Tap <b>🌱</b> to reveal a stepping-stone word. Build toward it.',
-  prune: () => 'Tap <b>✂</b> then a rival\'s tip word to snip it. <b>❄</b> protects your own word for 10s.',
+  hint: () => 'Stuck? Tap <b>💡 Hint</b> to see which letter to change — tap again for the letter.',
 };
 function showCoach(kind) {
   const c = $('#coach');
@@ -1553,13 +1551,14 @@ function pause() {
     return;
   }
   r.clock.pause();
+  music.duck(true);
   openModal(`<div class="pause"><h2>Paused</h2><p class="muted">${up(r.spec.root)} → ${up(r.spec.target)} · ${r.game.timed ? `${fmt(r.game.remaining)} left` : 'No timer — take your time'}</p>
     <div class="modal-actions col"><button class="btn primary big" id="p-resume" data-primary data-cancel>Resume <kbd class="k">Esc</kbd></button><button class="btn" id="p-restart">Restart <kbd class="k">R</kbd></button><button class="btn ghost" id="p-quit">Quit to menu <kbd class="k">Q</kbd></button></div></div>`,
-  { onClose: () => r.clock.resume() });
-  $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); };
-  $('#p-restart').onclick = () => { closeModal(); startRound(r.spec); };
+  { onClose: () => { r.clock.resume(); music.duck(false); } });
+  $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); music.duck(false); };
+  $('#p-restart').onclick = () => { closeModal(); music.duck(false); startRound(r.spec); };
   if (r.spec.kind === 'duel') $('#p-restart').remove(); // no take-backs in a duel
-  $('#p-quit').onclick = () => { closeModal(); endRoundCleanup(); show(r.spec.kind === 'campaign' ? 'campaign' : 'home'); };
+  $('#p-quit').onclick = () => { closeModal(); music.duck(false); endRoundCleanup(); show(r.spec.kind === 'campaign' ? 'campaign' : 'home'); };
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && round && round.game.status === 'playing' && $('#modal').hidden && round.spec.kind !== 'online') pause(); });
 
@@ -1584,29 +1583,8 @@ function finishRound() {
   s.stats.played++; if (youWon) s.stats.won++; s.stats.words += g.player('you').placed;
   store.save();
   (youWon ? sfx.win : sfx.lose)();
+  music.scene('menu');
 
-  // Score + personal best for this kind of round.
-  const me = g.player('you');
-  const bestKey = spec.kind === 'campaign' ? `lvl:${spec.id}` : `${spec.kind}:${spec.difficulty}:${spec.mode}`;
-  s.best ||= {};
-  const prevBest = s.best[bestKey] || 0;
-  const newBest = me.score > prevBest && me.score > 0;
-  if (newBest) { s.best[bestKey] = me.score; store.save(); }
-  const scoreHtml = `<div class="score-line ${newBest ? 'best' : ''}">
-      <div class="sc-main"><b>${me.score}</b><small>points${newBest ? ' · <span class="gold">NEW BEST!</span>' : prevBest ? ` · best ${prevBest}` : ''}</small></div>
-      <div class="sc-bits"><span>🔥 Best combo ×${me.bestCombo || 0}</span><span>🌉 ${me.bridges} bridge${me.bridges === 1 ? '' : 's'}</span>${me.fruits ? `<span>🍎 ${me.fruits} fruit</span>` : ''}${me.steals ? `<span>🦊 ${me.steals} steal${me.steals === 1 ? '' : 's'}</span>` : ''}</div>
-    </div>`;
-  // Near-miss: the strongest "one more round" pull is seeing how close you were.
-  let missHtml = '';
-  if (!youWon) {
-    const nm = g.nearMiss();
-    if (nm && nm.path) {
-      const secs = Math.round(nm.openFor / 1000);
-      missHtml = nm.d === 1
-        ? `<p class="near-miss">😮 So close! <b>${up(nm.node.word)}</b> was one letter from <b>${up(g.target)}</b> for ${secs}s.</p>`
-        : `<p class="near-miss">The tree got within <b>${nm.d} steps</b>. From <b>${up(nm.node.word)}</b>: ${nm.path.slice(1).map(up).join(' › ')}</p>`;
-    }
-  }
 
   let stars = 0, starList = '';
   if (spec.kind === 'campaign') {
@@ -1649,14 +1627,7 @@ function finishRound() {
   const wordBtn = (w, color, cls = '') => `<button class="chain-w ${cls}" data-word="${esc(w)}" style="--c:${color}">${up(w)}</button>`;
   const chain = (nodes) => nodes.map(n => wordBtn(n.word, n.owner ? g.player(n.owner).color : n.isRoot ? '#c9a27e' : '#ffd76a')).join('<i>›</i>');
   const plainChain = (words) => words.map((w, i) => wordBtn(w, '', `par ${i === 0 ? 'r' : i === words.length - 1 ? 'c' : ''}`)).join('<i>›</i>');
-  const contrib = g.players.filter(p => p.placed || !p.isBot).sort((a, b) => b.placed - a.placed)
-    .map(p => `<span class="pl" style="--c:${p.color}"><i>${p.id === 'you' ? '★' : esc(p.name[0])}</i>${esc(p.name)} <b>${p.placed}</b></span>`).join('');
-  const onPath = won ? g.winPath.filter(n => n.owner === 'you').length : 0;
   const next = spec.kind === 'campaign' ? nextLevel(spec.id) : null;
-  // One line that sums the round up (the near-miss replaces it when you lost).
-  const summary = won
-    ? `${steps} steps${g.winPath.some(n => n.leap) ? ' (with Leap)' : ''} · par ${g.par} · ${fmt(timeMs)}`
-    : missHtml ? '' : `The tree grew ${g.nodes.size} words · par ${g.par}`;
 
   // Actions: exactly one primary (Enter), one way back (Esc), the rest secondary.
   const back = { id: 'r-menu', label: spec.kind === 'campaign' ? 'Levels' : 'Menu', cancel: true, fn: () => { closeModal(); endRoundCleanup(); show(spec.kind === 'campaign' ? 'campaign' : 'home'); } };
@@ -1685,7 +1656,7 @@ function finishRound() {
     secondary = [retry, view, back];
   } else if (spec.kind === 'start') {
     primary = { id: 'r-new', label: 'Next words ▶', fn: () => { closeModal(); renderStart(true); playNow(); } };
-    secondary = [{ ...retry, label: 'Same words' }, view, back];
+    secondary = [{ ...retry, label: 'Same words' }, back];
   } else if (spec.kind === 'quick') {
     primary = { id: 'r-new', label: 'New puzzle ▶', fn: () => { closeModal(); startQuick(); } };
     secondary = [retry, view, back];
@@ -1697,39 +1668,42 @@ function finishRound() {
     secondary = [view, back];
   }
   const btn = (a, cls) => `<button class="btn ${cls}" id="${a.id}" ${a === primary ? 'data-primary' : ''} ${a.cancel ? 'data-cancel' : ''}>${a.label}${a === primary ? '<kbd class="k">↵</kbd>' : a.cancel ? '<kbd class="k">Esc</kbd>' : ''}</button>`;
-  const levelPath = g.vocabLevel !== 'advanced' && g.levelPath && g.levelPath.length > g.parPath.length ? g.levelPath : null;
 
   r.showResults = () => {
     if (round !== r) return;
+    // Only what matters after a round: how long you took, the path you made, and the shortest path.
+    const yourNodes = won ? g.winPath : (() => { const nm = g.nearMiss(); return nm ? g.pathTo(nm.node.id) : null; })();
+    const yourSteps = yourNodes ? yourNodes.length - 1 : 0;
+    const pathLabel = !won ? 'Closest branch' : youWon || g.mode !== 'race' ? 'Your path' : `${esc(g.winner.name)}'s path`;
+    const perfect = won && steps === g.par;
     openModal(`
     <div class="results ${youWon ? 'win' : 'lose'}">
       <div class="res-top">
         <div class="res-emoji">${duelOver ? (spec.series.you > spec.series.bot ? '👑' : '🤖') : emoji}</div>
         <h2>${duelOver ? duelTitle : title}</h2>
-        ${summary ? `<p class="res-sub">${summary}</p>` : ''}${missHtml}
       </div>
       ${starList}${duelHtml}
-      <div class="res-score ${newBest ? 'best' : ''}">
-        <b>${me.score}</b><span>points</span>${newBest ? '<em class="best-pill">NEW BEST</em>' : prevBest ? `<small>best ${prevBest}</small>` : ''}
-        <div class="sc-bits">${me.bestCombo > 1 ? `<span>🔥 ×${me.bestCombo} combo</span>` : ''}${me.bridges ? `<span>🌉 ${me.bridges} bridge${me.bridges === 1 ? '' : 's'}</span>` : ''}${me.steals ? `<span>🦊 ${me.steals} steal${me.steals === 1 ? '' : 's'}</span>` : ''}</div>
+      <div class="res-stats3">
+        <div><small>Time</small><b>${fmt(timeMs)}</b></div>
+        <div><small>${won ? 'Steps' : 'Closest'}</small><b>${won ? steps : `${yourNodes ? g.targetDist.get(yourNodes.at(-1).word) ?? '–' : '–'} away`}</b></div>
+        <div><small>Shortest</small><b>${g.par}</b></div>
       </div>
+      ${yourNodes ? `<section class="res-words">
+        <h4>${pathLabel}${perfect ? ' <em class="perfect">✓ shortest!</em>' : ''}</h4>
+        <div class="chain">${chain(yourNodes)}</div>
+        <div class="res-meaning" hidden></div>
+      </section>` : ''}
+      ${perfect ? '' : `<section class="res-words">
+        <h4>Shortest path · ${g.par} steps</h4>
+        <div class="chain">${plainChain(g.parPath)}</div>
+        <div class="res-meaning" hidden></div>
+      </section>`}
+      <p class="res-tip">Tap a word to see its meaning</p>
+      ${spec.kind === 'campaign' && youWon && !next ? '<p class="gold big-msg">🌳 You finished every level!</p>' : ''}
       <div class="res-actions">
         ${btn(primary, 'primary big')}
         <div class="res-secondary">${secondary.map(a => btn(a, 'ghost')).join('')}</div>
       </div>
-      ${g.winPath?.length ? `<section class="res-words">
-        <h4>${won ? 'Winning path' : 'Closest branch'} <span>· tap a word for its meaning</span></h4>
-        <div class="chain">${chain(g.winPath)}</div>
-        <div class="res-meaning" hidden></div>
-      </section>` : ''}
-      <details class="res-more"><summary>More details</summary>
-        <h4>Shortest possible path · ${g.par} steps</h4><div class="chain">${plainChain(g.parPath)}</div>
-        ${levelPath ? `<h4>Using only ${WORD_LEVELS[g.vocabLevel].label.toLowerCase()} words · ${levelPath.length - 1} steps</h4><div class="chain">${plainChain(levelPath)}</div>` : ''}
-        <h4>Words placed · ${g.nodes.size} on the tree</h4><div class="intro-players">${contrib}</div>
-        ${won && g.mode !== 'race' && g.players.length > 1 ? `<p class="muted">You placed ${onPath} of the ${steps} words on the winning path.</p>` : ''}
-        <div class="res-meaning" hidden></div>
-      </details>
-      ${spec.kind === 'campaign' && youWon && !next ? '<p class="gold big-msg">🌳 You conquered the Ancient Grove! Try Hard Quick Play or the Daily Tree next.</p>' : ''}
     </div>`, { dismissable: false });
     for (const a of [primary, ...secondary]) $('#' + a.id).onclick = a.fn;
     // Inline meanings: tap a word → its meaning opens right under that list; tap again to close.
@@ -1823,6 +1797,7 @@ window.__wt = {
   get parPath() { return round?.game.parPath; },
   startRound: (spec) => startRound(spec),
   letter: (c) => letter(c),
+  get music() { return music.state; },
 };
 
 applyMotion();

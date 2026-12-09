@@ -1,10 +1,9 @@
 🌳 Welcome to Word Tree!
-• NEW: Cleaner, calmer menu and a splash screen
-• Pick two words, shuffle, start
-• Change one letter at a time to grow a tree of words to the Crown
-• Race clever rivals, swarm together in co-op, or duel a bot
-• Endless Forest Run, a Daily Tree and a new Weekly Twist
-• 30 levels, combos and bridges
-• NEW: Play with Friends — online rooms for 2–5 players
-• Play with or without a timer — relax at your own pace
-• Simple-words mode for every English level · works offline
+• NEW: Original music that follows your game
+• NEW: Unlimited hints · tap a word for its meaning
+• Simpler: no powers or fruit, clear results
+• Change one letter at a time to reach the Crown
+• Race rivals, play co-op, or duel a bot
+• Forest Run, a Daily Tree and a Weekly Twist
+• 30 levels · Play with Friends (2–5 players)
+• Timer on or off · Simple-words mode · works offline

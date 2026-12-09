@@ -7,3 +7,4 @@ node_modules/
 *.jks
 *.jks.b64
 !ci/debug.keystore
+__pycache__/

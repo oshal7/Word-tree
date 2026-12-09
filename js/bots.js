@@ -20,7 +20,7 @@ export const PERSONAS = {
   Juno:  { trait: 'thief', tag: 'the Branch Thief', lines: { steal: ['Thanks for the branch! 😏', 'Mine now.', 'You grew it, I\'ll finish it.'], bridge: ['Too easy.'], win: ['Stolen fair and square 🦊'], hit: ['Hey! I stole that first!'] } },
   Ravi:  { trait: 'fast', tag: 'the Speedster', lines: { steal: ['Faster than you! ⚡'], bridge: ['Zoom zoom.'], win: ['Too quick for you ⚡'], hit: ['Rude!'] } },
   Kai:   { trait: 'explorer', tag: 'the Explorer', lines: { steal: ['Just exploring…'], bridge: ['Found a shortcut!'], win: ['Adventure complete 🧭'], hit: ['I liked that word.'] } },
-  Odile: { trait: 'pruner', tag: 'the Pruner', lines: { steal: ['Snip snip.'], bridge: ['Closing in.'], win: ['Pruned to perfection ✂️'], hit: ['How dare you.'] } },
+  Odile: { trait: 'pruner', tag: 'the Sharp', lines: { steal: ['Mine now.'], bridge: ['Closing in.'], win: ['Sharp as ever ✨'], hit: ['How dare you.'] } },
   Pip:   { trait: 'sleepy', tag: 'the Sleepy One', lines: { steal: ['Oh, was that yours? 😴'], bridge: ['Huh, that worked?'], win: ['Wait… I won? 😴'], hit: ['zzz… hey!'] } },
 };
 
