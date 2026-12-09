@@ -10,12 +10,27 @@ import { snapshot, applySnapshot, trackEffects } from './netgame.js';
 import { sfx, haptic } from './audio.js';
 import { mountDemo } from './demo.js';
 import { music } from './music.js';
+import { initRemote, focusEl } from './remote.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const up = (w) => w.toUpperCase();
 const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// ---------- TV (Android TV, Google TV, Fire TV, smart-TV browsers) ----------
+// TVs have no touchscreen and no mouse: everything is driven by the remote's arrows + OK.
+// Detected automatically; Settings → "TV & remote layout" (or ?tv=1 / ?tv=0) overrides it.
+function detectTV() {
+  const q = new URLSearchParams(location.search).get('tv');
+  if (q != null) return q !== '0';
+  const saved = store.get().tv;
+  if (typeof saved === 'boolean') return saved;
+  return /Android TV|GoogleTV|Google TV|\bAFT[A-Z]|BRAVIA|SHIELD|Chromecast|SMART-?TV|SmartTV|HbbTV|Tizen|Web0S|webOS|NetCast|\bTV\b/i.test(navigator.userAgent)
+    || !!(window.matchMedia?.('(any-pointer: none)').matches && window.matchMedia?.('(any-hover: none)').matches);
+}
+let TV = detectTV();
+document.body.classList.toggle('tv', TV);
 
 const COLORS = ['#5ee6a8', '#ff8fab', '#7cc8ff', '#ffb84d', '#c39bff', '#ff6b6b', '#9be15d', '#4dd6d6'];
 const MODE_LABEL = { solo: 'Solo', coop: 'Co-op Swarm', race: 'Branch Race' };
@@ -40,9 +55,11 @@ function show(id) {
   if (id === 'howto') renderHowTo();
   if (id === 'duel') { duelStep = 1; renderDuel(); }
   if (id === 'online') renderOnline();
+  if (id === 'party') renderParty();
   if (id === 'daily') { show('home'); startDaily(); }
   if (id === 'run') { show('home'); startRun(); }
   if (id === 'twist') { show('home'); startTwist(); }
+  if (TV && id !== 'game') setTimeout(() => { if ($('#modal').hidden && document.body.dataset.screen === id) focusHome(); }, 0);
 }
 
 document.addEventListener('click', (e) => {
@@ -136,6 +153,7 @@ function renderSettings() {
   $('#toggle-sound').setAttribute('aria-checked', !!s.sound);
   $('#toggle-haptics').setAttribute('aria-checked', s.haptics !== false);
   $('#toggle-motion').setAttribute('aria-checked', !!s.reducedMotion);
+  $('#toggle-tv').setAttribute('aria-checked', TV);
   $('#get-app').hidden = isNative;
 }
 $('#player-name').addEventListener('input', (e) => store.set({ name: e.target.value.trim().slice(0, 12) || 'You' }));
@@ -145,6 +163,11 @@ $('#toggle-music').addEventListener('click', () => { music.setEnabled(store.get(
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { sfx.unlock(); music.unlock(); }, { capture: true, passive: true });
 $('#toggle-haptics').addEventListener('click', () => { store.set({ haptics: store.get().haptics === false }); haptic('medium'); renderSettings(); });
 $('#toggle-motion').addEventListener('click', () => { store.set({ reducedMotion: !store.get().reducedMotion }); applyMotion(); renderSettings(); });
+$('#toggle-tv').addEventListener('click', () => {
+  TV = !TV; store.set({ tv: TV });
+  document.body.classList.toggle('tv', TV);
+  renderSettings();
+});
 function applyMotion() { document.body.classList.toggle('reduced-motion', !!store.get().reducedMotion); }
 
 function levelUnlocked(idx) {
@@ -393,11 +416,13 @@ function renderOnline() {
   const slots = Array.from({ length: l.settings.max }, (_, i) => players[i]);
   const st = l.settings;
   const enough = players.filter(p => !p.waiting || !l.inGame).length >= 2;
+  const keep = el.contains(document.activeElement) ? document.activeElement.id : ''; // remote focus survives updates
   el.innerHTML = `
     <div class="room-code">
       <small>Room code</small>
       <b>${l.code.split('').map(c => `<i>${c}</i>`).join('')}</b>
       <div class="room-share"><button class="btn" id="room-copy">Copy code</button><button class="btn" id="room-invite">Share invite 🔗</button></div>
+      <div class="room-qr-wrap"><div class="room-qr" id="room-qr"></div><small>Scan with a phone to join</small></div>
     </div>
     <div class="room-chips"><span>${st.mode === 'race' ? '🏁 Branch Race' : '🤝 Co-op Swarm'}</span><span>📶 ${ONLINE_DIFF[st.difficulty]}</span>
       <span>${WORD_LEVELS[st.vocab].icon} ${WORD_LEVELS[st.vocab].label} words</span><span>⏱ ${st.timer ? `${st.minutes} min` : 'No timer'}</span></div>
@@ -418,6 +443,20 @@ function renderOnline() {
   };
   $('#room-leave').onclick = () => leaveRoom();
   if ($('#room-start')) $('#room-start').onclick = () => hostStartRound();
+  renderQr($('#room-qr'), inviteLink(l.code));
+  if (keep && $('#' + keep) && !$('#' + keep).disabled) focusEl($('#' + keep));
+  else if (TV) focusEl($('#room-start:not([disabled])') || $('#room-leave'));
+}
+/** QR code of the invite link: on a TV, everyone joins by pointing their phone camera at the screen. */
+async function renderQr(box, text) {
+  if (!box || box.dataset.text === text) return;
+  box.dataset.text = text;
+  const { default: qrcode } = await import('./vendor/qrcode.js');
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  box.innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="QR code to join"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" rx="2" fill="#fff"/><path d="${d}" fill="#0d1f1b"/></svg>`;
 }
 
 function renderOnlineSetup(el) {
@@ -455,7 +494,7 @@ function renderOnlineSetup(el) {
   }
   vocabPicker($('#on-vocab'), renderOnline);
   $('#on-name').addEventListener('input', (e) => { const n = e.target.value.trim().slice(0, 12); if (n) store.set({ name: n }); });
-  const nameOk = () => { const n = $('#on-name').value.trim().slice(0, 12); if (!n || /^you$/i.test(n)) { $('#on-name').focus(); $('#on-name').classList.add('err'); return null; } store.set({ name: n }); return n; };
+  const nameOk = () => { const n = $('#on-name').value.trim().slice(0, 12) || (TV ? 'TV' : ''); if (!n || /^you$/i.test(n)) { $('#on-name').focus(); $('#on-name').classList.add('err'); return null; } store.set({ name: n }); return n; };
   $('#on-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
   $('#on-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#on-join').click(); } });
   $('#on-join').onclick = () => { const n = nameOk(); const c = cleanCode($('#on-code').value); if (!n) return; if (c.length !== 5) { $('#on-code').focus(); $('#on-code').classList.add('err'); return; } joinRoom(c, n); };
@@ -694,14 +733,162 @@ function renderHowTo() {
 }
 
 // ======================================================================
+// Party: teams take turns on one screen (made for the TV) — pass the remote!
+// Every team gets its own puzzle of the same length (par) each round; fastest total time wins.
+// ======================================================================
+const PARTY_TEAMS = [
+  { name: 'Foxes', icon: '🦊', color: '#ff9f5a' }, { name: 'Owls', icon: '🦉', color: '#c39bff' },
+  { name: 'Frogs', icon: '🐸', color: '#9be15d' }, { name: 'Bees', icon: '🐝', color: '#ffd76a' },
+  { name: 'Whales', icon: '🐳', color: '#7cc8ff' }, { name: 'Pandas', icon: '🐼', color: '#f2efe6' },
+];
+const PARTY_HINT_S = 10;   // each 💡 press adds this many seconds
+const PARTY_MISS_S = 30;   // not solved: the full time limit plus this
+const partyCfg = { teams: 2, turns: 2, difficulty: 'easy', ...(store.get().partyCfg || {}) };
+let party = null;
+
+function renderParty() {
+  const seg = (name, opts, val) => `<div class="seg" data-name="${name}">${opts.map(([v, l, sub]) =>
+    `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+  $('#party-body').innerHTML = `
+    <p class="party-lede">Play together on one screen. Teams take turns — <b>pass the remote!</b> Fastest total time wins.</p>
+    <div class="party-teams">${PARTY_TEAMS.slice(0, partyCfg.teams).map(t => `<span class="pl" style="--c:${t.color}"><i>${t.icon}</i>${t.name}</span>`).join('')}</div>
+    <div class="field"><label>Teams</label>${seg('teams', [2, 3, 4, 5, 6].map(n => [n, n]), partyCfg.teams)}</div>
+    <div class="field"><label>Turns per team</label>${seg('turns', [[1, '1'], [2, '2'], [3, '3']], partyCfg.turns)}</div>
+    <div class="field"><label>Level</label>${seg('difficulty', ['easy', 'medium', 'hard'].map(d => [d, DIFFICULTY[d].label, fmt(QUICK_PRESETS[d].time * 1000)]), partyCfg.difficulty)}</div>
+    <p class="muted party-rule">💡 Each hint adds ${PARTY_HINT_S} s · Not solved = time limit + ${PARTY_MISS_S} s</p>
+    <button class="btn big primary play-btn" id="party-start" data-primary>Start party ▶</button>`;
+  for (const b of $$('#party-body .seg button')) b.addEventListener('click', () => {
+    const k = b.parentElement.dataset.name;
+    partyCfg[k] = k === 'difficulty' ? b.dataset.v : Number(b.dataset.v);
+    store.set({ partyCfg: { ...partyCfg } });
+    renderParty();
+    focusEl($(`#party-body .seg[data-name="${k}"] button.on`));
+  });
+  $('#party-start').onclick = () => { sfx.unlock(); startParty(); };
+}
+
+/** One puzzle per team per round, all with the same par so every turn is equally hard. */
+function partyPuzzles(difficulty, teams, turns) {
+  const v = vocab(), seen = new Set(), out = [];
+  const parOf = (p) => getDict(p.root.length).shortestPath(p.root, p.target).length - 1;
+  for (let t = 0; t < turns; t++) {
+    const row = [];
+    let par = null;
+    for (let i = 0; i < teams; i++) {
+      let p = null;
+      for (let tries = 0; tries < 80; tries++) {
+        const c = generatePuzzle(difficulty, Math.random, v);
+        if (seen.has(c.root) || seen.has(c.target)) continue;
+        p = c;
+        if (par == null || parOf(c) === par) break;
+      }
+      seen.add(p.root); seen.add(p.target);
+      par ??= parOf(p);
+      row.push(p);
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+function startParty() {
+  const { teams, turns, difficulty } = partyCfg;
+  party = {
+    difficulty, turns,
+    teams: PARTY_TEAMS.slice(0, teams).map(t => ({ ...t, total: 0, solved: 0, log: [] })),
+    puzzles: partyPuzzles(difficulty, teams, turns),
+    round: 0, turn: 0,
+  };
+  partyNextTurn();
+}
+const partyTeam = () => party.teams[party.turn];
+// Lowest total time first; teams that haven't played yet go last.
+const partyRank = () => [...party.teams].sort((a, b) => (!a.log.length - !b.log.length) || a.total - b.total || b.solved - a.solved);
+const partyScore = (t) => `${fmt(t.total * 1000)}`;
+function partyStandings(highlight) {
+  const rows = partyRank();
+  return `<ol class="party-table">${rows.map((t, i) => `<li class="${t === highlight ? 'me' : ''}" style="--c:${t.color}">
+    <span class="pt-rank">${t.log.length ? ['🥇', '🥈', '🥉'][i] || i + 1 : '·'}</span><span class="pt-name">${t.icon} ${t.name}</span>
+    <span class="pt-done">${t.log.map(l => (l.solved ? '✓' : '✗')).join(' ') || '—'}</span><b>${t.log.length ? partyScore(t) : '–'}</b></li>`).join('')}</ol>`;
+}
+
+function partyNextTurn() {
+  const t = partyTeam();
+  const p = party.puzzles[party.round][party.turn];
+  const par = getDict(p.root.length).shortestPath(p.root, p.target).length - 1;
+  const played = party.teams.some(x => x.log.length);
+  openModal(`<div class="intro party-turn">
+      <div class="party-ico" style="--c:${t.color}">${t.icon}</div>
+      <div class="intro-kicker">Round ${party.round + 1} of ${party.turns} · ${DIFFICULTY[party.difficulty].label}</div>
+      <h2>${t.name}' turn</h2>
+      <p class="intro-text">Pass the remote to the <b>${t.name}</b>! The clock starts when you press Ready.</p>
+      <div class="intro-words">${tiles(p.root, 'root')}<span class="arrow">→</span>${tiles(p.target, 'crown')}</div>
+      <div class="intro-meta"><span>🎯 Par ${par}</span><span>⏱ ${fmt(QUICK_PRESETS[party.difficulty].time * 1000)}</span></div>
+      ${played ? partyStandings(t) : ''}
+      <div class="modal-actions">
+        <button class="btn ghost" id="intro-back" data-cancel>Quit party</button>
+        <button class="btn primary big" id="pt-go" data-primary>Ready ▶</button>
+      </div></div>`, { dismissable: false });
+  $('#intro-back').onclick = () => { closeModal(); if (round) endRoundCleanup(); party = null; show('party'); };
+  $('#pt-go').onclick = () => {
+    closeModal();
+    startRound({
+      kind: 'party', name: 'Party', root: p.root, target: p.target, mode: 'solo', difficulty: party.difficulty, bots: [],
+      time: QUICK_PRESETS[party.difficulty].time, untimed: false, player: { name: t.name, color: t.color },
+    });
+  };
+  setTimeout(() => $('#pt-go')?.focus(), 30);
+}
+
+function partyTurnEnd(r) {
+  const g = r.game, t = partyTeam();
+  const solved = g.status === 'won';
+  const timeS = solved ? Math.ceil(g.elapsed / 1000) : r.spec.time + PARTY_MISS_S;
+  const hintS = r.hints * PARTY_HINT_S;
+  t.total += timeS + hintS; t.solved += solved ? 1 : 0;
+  t.log.push({ solved, timeS, hintS });
+  (solved ? sfx.win : sfx.lose)();
+  music.scene('menu');
+  // Advance: next team, or next round, or the final podium.
+  party.turn++;
+  if (party.turn >= party.teams.length) { party.turn = 0; party.round++; }
+  const over = party.round >= party.turns;
+  const ranked = partyRank();
+  const next = over ? null : partyTeam();
+  r.showResults = () => {
+    if (round !== r) return;
+    openModal(`<div class="results party-res ${solved ? 'win' : 'lose'}">
+      <div class="res-top"><div class="res-emoji">${over ? '🏆' : t.icon}</div>
+        <h2>${over ? `${ranked[0].icon} ${ranked[0].name} win the party!` : solved ? `${t.name}: Crown in ${fmt(g.elapsed)}!` : `${t.name} ran out of time`}</h2></div>
+      ${over ? '' : `<div class="res-stats3">
+        <div><small>Time</small><b>${solved ? fmt(timeS * 1000) : '✗'}</b></div>
+        <div><small>Hints</small><b>${hintS ? `+${hintS}s` : '0'}</b></div>
+        <div><small>Turn</small><b>${fmt((timeS + hintS) * 1000)}</b></div></div>`}
+      ${solved && !over ? '' : over ? '' : `<section class="res-words"><h4>Shortest path · ${g.par} steps</h4><div class="chain">${g.parPath.map(w => `<span class="chain-w par">${up(w)}</span>`).join('<i>›</i>')}</div></section>`}
+      ${partyStandings(over ? ranked[0] : t)}
+      <div class="res-actions">
+        <button class="btn primary big" id="pt-next" data-primary>${over ? 'Play again ▶' : `Next: ${next.icon} ${next.name} ▶`}</button>
+        <div class="res-secondary"><button class="btn ghost" id="r-menu" data-cancel>${over ? 'Menu' : 'Quit party'}</button></div>
+      </div></div>`, { dismissable: false });
+    $('#pt-next').onclick = () => { closeModal(); endRoundCleanup(); if (over) startParty(); else partyNextTurn(); };
+    $('#r-menu').onclick = () => { closeModal(); endRoundCleanup(); party = null; show(over ? 'home' : 'party'); };
+  };
+  setTimeout(r.showResults, solved ? 1400 : 900);
+}
+
+// ======================================================================
 // Modal
 // ======================================================================
 function openModal(html, { onClose, dismissable = true } = {}) {
   $('#modal-body').innerHTML = html;
   $('#modal').hidden = false;
   $('#modal').onclick = (e) => { if (dismissable && e.target.id === 'modal') { closeModal(); onClose && onClose(); } };
+  if (TV) setTimeout(() => { if (!$('#modal').hidden && !$('#modal-body').contains(document.activeElement)) focusHome(); }, 30);
 }
-function closeModal() { $('#modal').hidden = true; $('#modal-body').innerHTML = ''; }
+function closeModal() {
+  $('#modal').hidden = true; $('#modal-body').innerHTML = '';
+  if (TV) setTimeout(() => { if ($('#modal').hidden && !navScope()?.contains(document.activeElement)) focusHome(); }, 30);
+}
 
 // ---------- keyboard: every dialog and screen works without a mouse ----------
 // Dialogs: Enter = the highlighted (primary) button, Esc = back/close. Screens: Esc = back.
@@ -841,7 +1028,7 @@ function startRound(spec) {
   show('game');
   const clock = makeClock();
   const HINTS = { hint: 999 }; // unlimited: hints are help, not a resource
-  const you = { id: 'you', name: store.get().name || 'You', color: COLORS[0], isBot: false, powers: { ...HINTS } };
+  const you = { id: 'you', name: spec.player?.name || store.get().name || 'You', color: spec.player?.color || COLORS[0], isBot: false, powers: { ...HINTS } };
   // Online: every device lists the same players (same colours); each calls itself 'you'.
   const netPlayers = spec.online ? spec.online.players.map((p, i) => ({
     id: p.gid === (room?.me || 'h') ? 'you' : p.gid, name: p.name, color: COLORS[i], isBot: false, online: true, powers: { ...HINTS },
@@ -870,6 +1057,7 @@ function startRound(spec) {
     : spec.kind === 'twist' ? `${spec.name} · Par ${game.par}`
     : spec.kind === 'duel'
     ? `Round ${spec.series.round} · ${spec.series.you}–${spec.series.bot} vs ${spec.bots[0].name} · Par ${game.par}`
+    : spec.kind === 'party' ? `🎉 ${spec.player.name} · Round ${party.round + 1}/${party.turns} · Par ${game.par}`
     : spec.kind === 'start' ? `${DIFFICULTY[spec.difficulty]?.label || spec.difficulty} · Par ${game.par}`
     : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
   $('#feed').innerHTML = '';
@@ -878,7 +1066,7 @@ function startRound(spec) {
   if (!game.timed) $('#hud-meta').textContent += ' · No timer';
   $('#screen-game').dataset.mode = spec.mode;
   $('#screen-game').classList.toggle('no-warmth', !game.showWarmth());
-  $('#side').classList.toggle('collapsed', window.innerWidth < 900);
+  $('#side').classList.toggle('collapsed', TV || window.innerWidth < 900);
 
   r.board = new Board($('#board'), game, {
     localId: 'you',
@@ -912,6 +1100,7 @@ function startRound(spec) {
   feed(`<b>${up(spec.root)}</b> planted. Reach <b class="gold">${up(spec.target)}</b>!`, '#c9a27e', '🌱');
   ticker(`🌱 Grow from <b>${up(spec.root)}</b> to <b class="gold">${up(spec.target)}</b>`, '#c9a27e');
   showCoach(spec.tutorial);
+  if (TV) setTimeout(() => { if (round === r && $('#modal').hidden) focusTile(0); }, 60);
   r.raf = requestAnimationFrame(loop);
 }
 
@@ -925,6 +1114,8 @@ function boardInsets() {
   const bottom = dock.offsetParent ? scr.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + 4 : 8;
   const side = $('#side');
   const right = side.classList.contains('collapsed') ? 8 : side.getBoundingClientRect().width + 16;
+  // TV (landscape): the dock is a column on the right, so the tree uses the full height on the left.
+  if (TV && innerWidth > innerHeight) return { top, bottom: 12, left: 12, right: scr.getBoundingClientRect().right - dock.getBoundingClientRect().left + 12 };
   return { top, bottom, left: 8, right };
 }
 
@@ -1228,6 +1419,7 @@ function onNodeClick(node) {
   select(node.id);
   // Tapping a word on the tree also tells you what it means (tap it again to close).
   showMeaning(node.word);
+  if (TV) focusTile(0);
 }
 
 function select(id) {
@@ -1251,6 +1443,8 @@ $('#tiles').addEventListener('click', (e) => {
   round.typed = '';
   round.swapPos = round.swapPos === i ? null : i;
   updateInput();
+  // Remote: slot picked → go to the keyboard, starting on the letter that's there now.
+  if (TV && e.detail === 0 && round.swapPos != null) focusEl($(`#kbd .key[data-key="${round.game.node(round.selected)?.word[i]}"]`) || $('#kbd .key'));
 });
 
 const KB_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
@@ -1262,6 +1456,15 @@ $('#kbd').addEventListener('pointerdown', (e) => {
   const k = e.target.closest('.key'); if (!k || !round) return;
   e.preventDefault();
   if (k.dataset.key === 'back') backspace(); else letter(k.dataset.key);
+});
+// Remote / keyboard OK on a focused key (clicks from a pointer were already handled on pointerdown).
+$('#kbd').addEventListener('click', (e) => {
+  const k = e.target.closest('.key'); if (!k || !round || e.detail !== 0) return;
+  const r = round, pos = r.swapPos;
+  if (k.dataset.key === 'back') { backspace(); if (r.swapPos == null && pos != null) focusTile(pos); return; }
+  letter(k.dataset.key);
+  // The word grew: hop back to the same letter of the new word, ready for the next change.
+  if (TV && pos != null && r.swapPos == null) focusTile(pos);
 });
 $('#btn-clear').addEventListener('click', () => { if (round) { round.typed = ''; round.swapPos = null; updateInput(); } });
 
@@ -1378,7 +1581,8 @@ function updateInput() {
       return;
     }
     if (swapping) { status(`Change the <b>${up(sel.word[r.swapPos])}</b> in <b>${up(sel.word)}</b> → pick a new letter`); return; }
-    status(TOUCH ? `Tap a letter of <b>${up(sel.word)}</b> to change it` : `Type a word, or click a letter of <b>${up(sel.word)}</b> to change it`);
+    status(TV ? `Pick a letter of <b>${up(sel.word)}</b> to change it · ← words on the tree`
+      : TOUCH ? `Tap a letter of <b>${up(sel.word)}</b> to change it` : `Type a word, or click a letter of <b>${up(sel.word)}</b> to change it`);
     return;
   }
   if (word.length < g.len) { status(`${g.len - word.length} more letter${g.len - word.length === 1 ? '' : 's'}…`); return; }
@@ -1418,10 +1622,37 @@ function cycleParent() {
 function escape() {
   const r = round;
   if (r.targeting) setTargeting(null);
-  else if (r.typed || r.swapPos != null) { r.typed = ''; r.swapPos = null; updateInput(); }
+  else if (r.typed || r.swapPos != null) { const pos = r.swapPos; r.typed = ''; r.swapPos = null; updateInput(); if (TV) focusTile(pos ?? 0); }
   else if (!$('#word-card').hidden) hideMeaning();
   else pause();
 }
+
+// ---------- remote control (TV) ----------
+function focusTile(i) {
+  const tiles = $$('#tiles .tile');
+  focusEl(tiles[Math.min(i, tiles.length - 1)] || tiles[0]);
+}
+/** Where focus starts on each screen / dialog when the remote is first pressed. */
+function homeFor(root) {
+  if (root.id === 'modal-body') return $('[data-primary]', root) || $('button', root);
+  if (root.id === 'screen-game') return $('#tiles .tile.pick') || $('#tiles .tile');
+  if (root.id === 'screen-play') return $('#screen-play').dataset.step === 'level' ? $('#start-diff .on') : $('#start-play');
+  return $('[data-primary], .menu-play, .btn.primary:not([disabled]), .on', root);
+}
+const navScope = () => (!$('#modal').hidden ? $('#modal-body') : $(`#screen-${document.body.dataset.screen}`));
+function focusHome() { const root = navScope(); if (root) focusEl(homeFor(root)); }
+initRemote({
+  // Arrow keys drive the menus everywhere; in a round they belong to the game unless this is a TV.
+  active: () => TV || !(document.body.dataset.screen === 'game' && $('#modal').hidden),
+  scope: navScope,
+  home: homeFor,
+  grabEnter: () => TV,
+  // In a round, ← from the letters / keyboard goes straight to the word you're building from.
+  jump: (from, dir) => (dir === 'left' && round && document.body.dataset.screen === 'game' && $('#modal').hidden && from.closest('#dock')
+    && from === $$('#dock [data-nav], #dock button:not([disabled])').filter(b => Math.abs(b.getBoundingClientRect().top - from.getBoundingClientRect().top) < 8)
+      .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0]
+    ? $(`#board .node[data-id="${round.selected}"]`) : null),
+});
 
 // Physical keyboard (laptops, tablets with keyboards). Nothing to focus: just type.
 document.addEventListener('keydown', (e) => {
@@ -1494,6 +1725,7 @@ function giveHint() {
   select(s.node.id);
   r.swapPos = s.pos;
   updateInput();
+  if (TV && r.hint.letter) focusEl($('#kbd .key.hinted'));
 }
 function setTargeting(type) {
   round.targeting = type;
@@ -1520,7 +1752,9 @@ function firstMoveExample(g) {
 const COACH = {
   basics: (g) => {
     const ex = firstMoveExample(g);
-    return TOUCH
+    return TV
+      ? `<b>How to grow:</b> pick the <b>${up(ex.from)}</b> in <b>${up(g.root)}</b>, press OK, then pick <b>${up(ex.to)}</b> → <b>${up(ex.next)}</b> sprouts!`
+      : TOUCH
       ? `<b>How to grow:</b> tap the <b>${up(ex.from)}</b> in <b>${up(g.root)}</b> below, then tap <b>${up(ex.to)}</b> → <b>${up(ex.next)}</b> sprouts!`
       : `<b>How to grow:</b> click the <b>${up(ex.from)}</b> in <b>${up(g.root)}</b> below and press <b>${up(ex.to)}</b> — or just type <b>${up(ex.next)}</b>.`;
   },
@@ -1557,8 +1791,8 @@ function pause() {
   { onClose: () => { r.clock.resume(); music.duck(false); } });
   $('#p-resume').onclick = () => { closeModal(); r.clock.resume(); music.duck(false); };
   $('#p-restart').onclick = () => { closeModal(); music.duck(false); startRound(r.spec); };
-  if (r.spec.kind === 'duel') $('#p-restart').remove(); // no take-backs in a duel
-  $('#p-quit').onclick = () => { closeModal(); music.duck(false); endRoundCleanup(); show(r.spec.kind === 'campaign' ? 'campaign' : 'home'); };
+  if (r.spec.kind === 'duel' || r.spec.kind === 'party') $('#p-restart').remove(); // no take-backs
+  $('#p-quit').onclick = () => { closeModal(); music.duck(false); endRoundCleanup(); show({ campaign: 'campaign', party: 'party' }[r.spec.kind] || 'home'); };
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && round && round.game.status === 'playing' && $('#modal').hidden && round.spec.kind !== 'online') pause(); });
 
@@ -1573,6 +1807,7 @@ function finishRound() {
   select(null);
   updateInput();
   if (r.spec.kind === 'run') { runRoundEnd(r); return; }
+  if (r.spec.kind === 'party') { partyTurnEnd(r); return; }
   const g = r.game;
   const spec = r.spec;
   const won = g.status === 'won';
@@ -1737,10 +1972,13 @@ function autoAdvance(btn, ms = 6000) {
     if (e?.target === btn) return;
     clearTimeout(timer); btn.classList.remove('auto');
     $('#modal').removeEventListener('pointerdown', cancel, true);
-    document.removeEventListener('keydown', cancel, true);
+    $('#modal').removeEventListener('focusin', cancel, true);
+    window.removeEventListener('keydown', cancel, true);
   };
   $('#modal').addEventListener('pointerdown', cancel, true);
-  document.addEventListener('keydown', cancel, true);
+  // On a TV the remote moves focus around the card: that counts as reading, too.
+  setTimeout(() => $('#modal').addEventListener('focusin', cancel, true), 60);
+  window.addEventListener('keydown', cancel, true);
 }
 
 function showReviewBar() {
@@ -1763,7 +2001,8 @@ if (CapApp) {
       else if ($('#intro-back')) $('#intro-back').click();
       else closeModal();
     } else if (screen === 'game') {
-      if (round && !round.game.isOver()) pause();
+      if (round && !round.game.isOver()) escape(); // letter → meaning card → pause menu
+      else if (round?.showResults && $('#back-results')) round.showResults();
       else { endRoundCleanup(); show('home'); }
     } else if (screen === 'play') $('#play-back').click();
     else if (screen !== 'home') show('home');

@@ -474,7 +474,9 @@ export class Board {
     if (n.isTarget) {
       this.crown.g.classList.add('hidden');
     }
-    const g = el('g', { class: 'node' + (n.isRoot ? ' root' : '') + (n.isTarget ? ' target' : '') + (animate ? ' born' : ''), 'data-id': n.id }, this.gNodes);
+    const g = el('g', { class: 'node' + (n.isRoot ? ' root' : '') + (n.isTarget ? ' target' : '') + (animate ? ' born' : ''), 'data-id': n.id,
+      // Remote / keyboard: words can take focus (arrow keys) and be picked with OK.
+      'data-nav': '', tabindex: '-1', role: 'button', 'aria-label': n.word.toUpperCase() }, this.gNodes);
     const W = this.nodeW;
     const game = this.game;
     const m = game.warmth(n.word);
@@ -548,7 +550,7 @@ export class Board {
   }
 
   _makeCrown() {
-    const g = el('g', { class: 'node crown' }, this.gNodes);
+    const g = el('g', { class: 'node crown', 'data-nav': '', tabindex: '-1', role: 'button', 'aria-label': `Crown: ${this.game.target.toUpperCase()}` }, this.gNodes);
     const W = this.nodeW;
     el('circle', { r: W * 0.9, fill: 'url(#crownGlow)', class: 'crown-glow' }, g);
     el('rect', { x: -W / 2, y: -CARD_H / 2, width: W, height: CARD_H, rx: 11, class: 'card' }, g);

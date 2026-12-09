@@ -39,6 +39,7 @@
             <button class="menu-tile" data-go="daily"><span>📅</span>Daily<i class="dot" id="daily-dot" hidden></i></button>
             <button class="menu-tile" data-go="campaign"><span>🌱</span>Levels</button>
             <button class="menu-tile" data-go="online"><span>👥</span>Friends</button>
+            <button class="menu-tile tv-only" data-go="party"><span>🎉</span>Party</button>
           </div>
           <button class="menu-more" data-go="modes">More modes</button>
         </nav>
@@ -82,6 +83,7 @@
         <div></div>
       </header>
       <div class="list-wrap">
+        <button class="list-row" data-go="party"><span>🎉</span><b>Party</b><small>One screen · teams</small></button>
         <button class="list-row" data-go="duel"><span>⚔️</span><b>Bot Duel</b><small id="home-duel-sub"></small></button>
         <button class="list-row" data-go="run"><span>🌲</span><b>Forest Run</b><small id="home-run-sub"></small></button>
         <button class="list-row" data-go="twist"><span id="home-twist-ico">🌀</span><b id="home-twist-name">Twist</b><small>This week</small></button>
@@ -103,6 +105,7 @@
         <button class="switch-row" id="toggle-sound" role="switch"><span>🔊 Sound effects</span><i class="switch"></i></button>
         <button class="switch-row" id="toggle-haptics" role="switch"><span>📳 Vibration</span><i class="switch"></i></button>
         <button class="switch-row" id="toggle-motion" role="switch"><span>🌀 Less motion</span><i class="switch"></i></button>
+        <button class="switch-row" id="toggle-tv" role="switch"><span>📺 TV &amp; remote layout</span><i class="switch"></i></button>
         <a class="list-link" id="get-app" href="https://github.com/oshal7/Word-tree/releases/latest" target="_blank" rel="noopener">📱 Get the Android app</a>
         <a class="list-link" href="privacy.html" target="_blank" rel="noopener">🔒 Privacy</a>
         <p class="version muted" id="app-version"></p>
@@ -147,6 +150,16 @@
         <div></div>
       </header>
       <div class="setup" id="duel-setup"></div>
+    </section>
+
+    <!-- PARTY: teams take turns on one screen (TV), passing the remote -->
+    <section class="screen" id="screen-party" hidden>
+      <header class="screen-head">
+        <button class="icon-btn" data-go="home" aria-label="Back">←</button>
+        <h2>Party</h2>
+        <div></div>
+      </header>
+      <div class="list-wrap party" id="party-body"></div>
     </section>
 
     <!-- HOW TO -->

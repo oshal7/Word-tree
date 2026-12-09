@@ -57,9 +57,11 @@ export function haptic(kind = 'light') {
   try {
     const h = H();
     if (h) {
-      if (kind === 'success') return h.notification({ type: 'SUCCESS' });
-      if (kind === 'warn') return h.notification({ type: 'WARNING' });
-      return h.impact({ style: kind === 'heavy' ? 'HEAVY' : kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
+      const done = kind === 'success' ? h.notification({ type: 'SUCCESS' })
+        : kind === 'warn' ? h.notification({ type: 'WARNING' })
+        : h.impact({ style: kind === 'heavy' ? 'HEAVY' : kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
+      done?.catch?.(() => {}); // TVs and some tablets have no vibration motor
+      return;
     }
     const ms = { light: 12, medium: 25, heavy: 45, success: [30, 60, 30], warn: [20, 40, 20, 40, 20] }[kind] || 12;
     navigator.vibrate?.(ms);

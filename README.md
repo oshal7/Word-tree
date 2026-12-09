@@ -24,6 +24,26 @@ The game will be live at `https://<user>.github.io/<repo>/`.
 ### Android app
 **Download:** https://github.com/oshal7/Word-tree/releases/latest/download/WordTree.apk. Open it on your phone and allow "install unknown apps" when asked. No Android Studio needed: GitHub builds the app.
 
+### Android TV (Google TV, Fire TV, Sony / TCL / Mi TVs…)
+The same APK is also a TV app: it shows up on the TV's home screen with its own banner, and the whole game works with the remote's arrows + OK (`scripts/android-tv.sh` adds the TV launcher entry and banner during the build; the banner comes from `scripts/make-tv-banner.mjs`).
+
+Install it on a TV (no Play Store needed):
+1. **Allow installs** — Google TV / Android TV: *Settings → System → About → click "Android TV OS build" 7 times* (turns on developer mode), then *Settings → Apps → Security & restrictions → Unknown sources* and allow the app you'll install from (e.g. Downloader). Fire TV: *Settings → My Fire TV → About → click your TV's name 7 times*, then *Developer options → Install unknown apps*.
+2. **Get the APK onto the TV**, any one of:
+   - **Downloader app** (free, in the TV's app store): type `oshal7.github.io/Word-tree/tv` → the download starts → *Install*.
+   - **Send Files to TV** (free app on phone + TV): download `WordTree.apk` on your phone and send it over Wi-Fi.
+   - **USB stick**: copy `WordTree.apk` onto it, plug it into the TV and open it with a file manager (e.g. *File Commander* / *X-plore*).
+   - **ADB over Wi-Fi** (computer): turn on *Developer options → USB/Network debugging*, then `adb connect <tv-ip>` and `adb install -r WordTree.apk`.
+3. Open **Word Tree** from the Apps row. Updates install the same way, over the old version (progress is kept).
+
+On the TV: arrows move, **OK** presses, **Back** steps back (clears a picked letter → closes the meaning card → pauses). In a round: pick a letter tile → the keyboard opens on that letter → pick the new letter; **←** from the letters jumps to the tree, where OK picks the word to grow from. 💡 Hint twice puts the focus right on the answer key.
+
+Playing together on a TV:
+- **🎉 Party** (menu → Party, or More modes): 2–6 teams take turns on one screen, passing the remote. Each team gets its own puzzle with the same par; time + 10 s per hint counts, and the lowest total wins.
+- **👥 Friends**: create a room on the TV and everyone scans the QR code with their phone to play on their own device while the tree grows on the big screen.
+
+The web version switches to the TV layout automatically on TV browsers; *Settings → 📺 TV & remote layout* (or `?tv=1`) turns it on or off by hand.
+
 To publish a new version: bump `version` in `package.json`, then on GitHub go to **Actions → Android app → Run workflow** (keep "Publish a GitHub Release" ticked), or push a tag such as `v1.2.0`. The workflow builds the APK and creates a Release with `WordTree.apk` attached.
 
 `.github/workflows/android.yml` wraps the same game in a native Android app with [Capacitor](https://capacitorjs.com) on every push:
@@ -76,7 +96,7 @@ See **[marketing/README.md](marketing/README.md)**.
 - **Auto camera**: the board follows the tree as it grows and only re-zooms when it has to. It picks upward or sideways growth, whichever shows words bigger, and new words glow for a moment. As the tree gets bushy, sibling words are packed into compact columns. On tall phone screens the tree grows sideways (Root on the left, Crown on the right) to use the long axis.
 
 ### Play with Friends (online rooms)
-Menu → **👥 Friends**. Create a room (Race or Co-op · **Easy / Moderate / Very difficult** · word level · timer · 2–5 players) and share the 5-character code or the invite link (`…/Word-tree/?room=CODE`). Friends join from the website or the Android app. The host starts each round, and everyone follows into the next one automatically.
+Menu → **👥 Friends**. Create a room (Race or Co-op · **Easy / Moderate / Very difficult** · word level · timer · 2–5 players) and share the 5-character code, the invite link (`…/Word-tree/?room=CODE`) or the QR code shown in the room on bigger screens. Friends join from the website or the Android app. The host starts each round, and everyone follows into the next one automatically.
 
 How it works: rooms are **peer-to-peer** (WebRTC via [PeerJS](https://peerjs.com)), so there's no game server to run. The host's device runs the real game engine (`js/engine.js`) and is the referee. Guests send moves and receive compact state snapshots (`js/netgame.js`), so the tree and the winner are identical on every screen. The free PeerJS matchmaking service only introduces the devices. To self-host it, run `npx peerjs --port 9000` and open the game with `?peer=yourhost:9000`.
 
@@ -125,7 +145,8 @@ Designed phone-first: during a round the system keyboard never opens, so the tre
 - **Swap (2 taps):** the word you're building from is shown as big tiles. Tap a letter, then a new letter on the built-in game keyboard; if that makes a real word it grows instantly.
 - **Type:** type any whole word. It grows as soon as it's valid, attached to the selected word or the best matching word on the tree.
 - Tap a word on the tree to build from it. After you place a word you keep building from it.
-- Keyboard: type freely, `←`/`→` + a letter swaps, `Tab` picks another word, `Esc` clears, `1` hint.
+- Keyboard: type freely, `←`/`→` + a letter swaps, `Tab` picks another word, `Esc` clears, `1` hint. Menus and dialogs: arrow keys move, `Enter` presses.
+- TV remote: see *Android TV* above.
 - No zoom buttons: the camera follows the tree on its own and only re-zooms when it really has to. Pinch or drag to look around; it resumes following after 5s.
 - Time is a thin bar at the top. A one-line ticker reports what other players did, including "⚠ Mira is one letter from the Crown!" alerts. There are no pop-up toasts.
 
