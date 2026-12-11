@@ -10,6 +10,24 @@ export const BOT_SKILL = {
 };
 
 export const BOT_NAMES = ['Mira', 'Juno', 'Ravi', 'Kai', 'Odile', 'Bram', 'Suki', 'Tomas', 'Lena', 'Pip', 'Ines', 'Arlo'];
+/** Every bot keeps one identity everywhere: its name tells you its skill (Pip is always a Sprout, Odile always an Expert). */
+export const NAMES_BY_SKILL = {
+  sprout: ['Pip', 'Lena', 'Arlo'],
+  rookie: ['Juno', 'Mira', 'Suki'],
+  skilled: ['Ravi', 'Kai', 'Bram'],
+  expert: ['Odile', 'Ines', 'Tomas'],
+};
+/** Names for a list of bots ({skill, name?}), unique within the game, picked by skill. */
+export function botNames(bots) {
+  const used = new Set(bots.map(b => b.name).filter(Boolean));
+  return bots.map((b) => {
+    if (b.name) return b.name;
+    const pool = NAMES_BY_SKILL[b.skill] || BOT_NAMES;
+    const n = pool.find(x => !used.has(x)) || BOT_NAMES.find(x => !used.has(x)) || 'Bot';
+    used.add(n);
+    return n;
+  });
+}
 
 /**
  * Personalities: a small play-style quirk + a few lines they say in the ticker (races & duels).
@@ -17,9 +35,9 @@ export const BOT_NAMES = ['Mira', 'Juno', 'Ravi', 'Kai', 'Odile', 'Bram', 'Suki'
  */
 export const PERSONAS = {
   Mira:  { trait: 'friendly', tag: 'the Gardener', lines: { steal: ['Sharing is caring 🌱', 'Hope you don\'t mind!'], bridge: ['Ooh, getting warm!'], win: ['Good game! 🌸'], hit: ['Oops — my poor word!'] } },
-  Juno:  { trait: 'thief', tag: 'the Branch Thief', lines: { steal: ['Thanks for the branch! 😏', 'Mine now.', 'You grew it, I\'ll finish it.'], bridge: ['Too easy.'], win: ['Stolen fair and square 🦊'], hit: ['Hey! I stole that first!'] } },
-  Ravi:  { trait: 'fast', tag: 'the Speedster', lines: { steal: ['Faster than you! ⚡'], bridge: ['Zoom zoom.'], win: ['Too quick for you ⚡'], hit: ['Rude!'] } },
-  Kai:   { trait: 'explorer', tag: 'the Explorer', lines: { steal: ['Just exploring…'], bridge: ['Found a shortcut!'], win: ['Adventure complete 🧭'], hit: ['I liked that word.'] } },
+  Juno:  { trait: 'explorer', tag: 'the Wanderer', lines: { steal: ['Ooh, a branch — mind if I…?'], bridge: ['Huh, that worked!'], win: ['I wandered right into it! 🧭'], hit: ['I was exploring that!'] } },
+  Ravi:  { trait: 'thief', tag: 'the Branch Thief', lines: { steal: ['Thanks for the branch! 😏', 'Mine now.', 'You grew it, I\'ll finish it.'], bridge: ['Too easy.'], win: ['Stolen fair and square 🦊'], hit: ['Hey! I stole that first!'] } },
+  Kai:   { trait: 'fast', tag: 'the Speedster', lines: { steal: ['Faster than you! ⚡'], bridge: ['Zoom zoom.'], win: ['Too quick for you ⚡'], hit: ['Rude!'] } },
   Odile: { trait: 'pruner', tag: 'the Sharp', lines: { steal: ['Mine now.'], bridge: ['Closing in.'], win: ['Sharp as ever ✨'], hit: ['How dare you.'] } },
   Pip:   { trait: 'sleepy', tag: 'the Sleepy One', lines: { steal: ['Oh, was that yours? 😴'], bridge: ['Huh, that worked?'], win: ['Wait… I won? 😴'], hit: ['zzz… hey!'] } },
 };

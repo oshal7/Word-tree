@@ -1,6 +1,6 @@
 // Tiny persistent store (localStorage, guarded so the game still works in private mode).
 const KEY = 'wordtree.v1';
-const defaults = () => ({ name: 'You', vocab: 'everyday', timer: true, sound: true, music: true, reducedMotion: false, progress: {}, daily: {}, stats: { played: 0, won: 0, words: 0 } });
+const defaults = () => ({ name: 'You', vocab: 'everyday', timer: false, sound: true, music: true, reducedMotion: false, progress: {}, daily: {}, stats: { played: 0, won: 0, words: 0 } });
 
 let state = defaults();
 try {

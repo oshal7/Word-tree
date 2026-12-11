@@ -1,7 +1,9 @@
-🦊 Curious Fox, now easier on the ears
-• Music and sound effects are softer, so you can think
-• The word you're growing from now glows clearly
-• Words with no moves left stay readable (dashed edge) instead of greying out
-• Fixed: the ✕ on a word's meaning now closes it, and "More" works
-• Each word rings a note that climbs as you get warmer, plus little cheers
-• Android TV, Party mode, unlimited hints, offline play
+🌳 Word Tree 1.6: calmer and clearer
+• Play is two taps: pick a level and start on one screen
+• No timer unless you want one
+• Bigger word cards on phones; the tree grows up toward the Crown
+• Your win gets its moment before the results appear
+• Results show steps vs best and hints used
+• Levels: 3rd star = solve without a hint
+• Daily streak 🔥
+• "Warmer!" now matches the dots

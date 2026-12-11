@@ -32,7 +32,7 @@ const L = (o) => ({ bots: [], slack: 2, ...o });
 
 export const CHAPTERS = [
   {
-    id: 'seedling', name: 'Seedling', subtitle: '4-letter words · warmth on', difficulty: 'easy',
+    id: 'seedling', name: 'Seedling', subtitle: '4-letter words · warmth dots on', difficulty: 'easy',
     levels: [
       L({ id: 's1', name: 'First Sprout', root: 'rose', target: 'bush', mode: 'solo', time: 120, starTime: 60,
         tutorial: 'basics',
@@ -47,13 +47,13 @@ export const CHAPTERS = [
         intro: 'Stuck? Tap 💡 Hint — it shows which letter to change. Tap it again to see the new letter.' }),
       L({ id: 's5', name: 'Two Gardeners', root: 'came', target: 'went', mode: 'coop', time: 150, starTime: 75,
         bots: [{ skill: 'sprout' }],
-        intro: 'Co-op Swarm: a teammate grows the same tree. Watch their cursor — split up and explore different branches.' }),
+        intro: 'Team up: a teammate grows the same tree. Watch their cursor — split up and explore different branches.' }),
       L({ id: 's6', name: 'The Swarm', root: 'sand', target: 'rock', mode: 'coop', time: 150, starTime: 70,
         bots: [{ skill: 'sprout' }, { skill: 'sprout' }],
         intro: 'Three gardeners, one tree. The more branches, the faster someone finds the Crown.' }),
       L({ id: 's7', name: 'First Race', root: 'fire', target: 'cold', mode: 'race', time: 150, starTime: 70,
         bots: [{ skill: 'sprout' }],
-        intro: 'Branch Race: every word is colour-coded to whoever placed it. First to connect the Crown wins — and you may build off a rival\'s words!' }),
+        intro: 'Race: every word is colour-coded to whoever placed it. First to connect the Crown wins — and you may build off a rival\'s words!' }),
       L({ id: 's8', name: 'Word Play', root: 'word', target: 'game', mode: 'race', time: 180, starTime: 90,
         bots: [{ skill: 'rookie' }, { skill: 'sprout' }],
         intro: 'Two rivals this time. Steal their warm branches when they get close.' }),
@@ -64,7 +64,7 @@ export const CHAPTERS = [
     levels: [
       L({ id: 'm1', name: 'Heads or Tails', root: 'head', target: 'tail', mode: 'coop', time: 180, starTime: 90,
         bots: [{ skill: 'rookie' }],
-        intro: 'Longer paths now. Stuck? Tap 💡 Hint as often as you like.' }),
+        intro: 'Longer paths now. Stuck? Tap 💡 Hint — but the third ★ needs a hint-free solve.' }),
       L({ id: 'm2', name: 'From Seed to Tree', root: 'seed', target: 'tree', mode: 'coop', time: 180, starTime: 90,
         bots: [{ skill: 'rookie' }],
         intro: 'A seed becomes a tree — one letter at a time.' }),
@@ -95,7 +95,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    id: 'grove', name: 'Ancient Grove', subtitle: '5-letter words · warmth hidden', difficulty: 'hard',
+    id: 'grove', name: 'Ancient Grove', subtitle: '5-letter words · no warmth dots', difficulty: 'hard',
     levels: [
       L({ id: 'h1', name: 'Rail Yard', root: 'truck', target: 'train', mode: 'coop', time: 180, starTime: 100,
         bots: [{ skill: 'rookie' }],

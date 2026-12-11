@@ -5,7 +5,7 @@ Word Tree is a fast, real-time word game. Every round starts with a Root word (l
 Unlike a classic word ladder, nobody waits for a turn. Every word on the tree can sprout new branches, so you can jump to any branch, chase the warmest path, or build on a rival's word and steal the win.
 
 👥 PLAY WITH FRIENDS
-Create a room, share the code and play live with 2–5 friends on one shared tree — race each other or swarm together. Pick Easy, Moderate or Very difficult.
+Create a room, share the code and play live with 2–5 friends on one shared tree — race each other or team up. Pick Easy, Medium or Hard.
 
 📺 BIG-SCREEN FUN ON ANDROID TV
 Play on your TV with just the remote. Throw a Party: 2–6 teams take turns, pass the remote and race for the fastest time. Or host a room on the TV and everyone joins by scanning the QR code with their phone.
@@ -19,8 +19,8 @@ Tap a letter, then pick a new one — if it's a real word, it grows instantly. P
 ⚡ RACE CLEVER RIVALS
 Race up to 7 computer rivals in real time, each with a personality: Juno steals branches, Ravi is lightning fast, Pip takes it easy.
 
-🤝 OR SWARM TOGETHER
-In Co-op Swarm, everyone grows one tree against the clock. Split up and explore different branches.
+🤝 OR TEAM UP
+In Team up, everyone grows one tree against the clock. Split up and explore different branches.
 
 🦊 A CURIOUS, PLAYFUL SOUNDTRACK
 "Curious Fox": tiptoeing pizzicato, harp and a sneaky clarinet, like a detective on the trail. The flute melody joins as your tree closes in on the Crown, and the music hurries for the final stretch. Every word you place rings a note that climbs as you get warmer, with a little cheer, and reaching the Crown sets off a burst of leaves.
@@ -40,7 +40,7 @@ Three chapters — Seedling, Sapling and Ancient Grove — teach one idea at a t
 Not a native English speaker? Choose Simple, Everyday or Advanced words. Simple mode uses only the most common English words, so the game is fun at every level — and a gentle way to practise vocabulary.
 
 💡 HINTS WHENEVER YOU NEED THEM
-Stuck? Tap Hint as often as you like — it shows which letter to change, then the new letter. Tap any word to see what it means. Warmth dots show how many letters already match the Crown.
+Stuck? Tap Hint — it shows which letter to change, then the new letter (your results count them, so a hint-free solve really means something). Tap any word to see what it means. Warmth dots show how many letters already match the Crown.
 
 ✔ Timer on or off — relaxed play for everyone
 ✔ Solo modes work offline · no account needed

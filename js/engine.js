@@ -450,7 +450,7 @@ export class Game extends Emitter {
     const p = this.player(playerId);
     const n = this.nodes.get(nodeId);
     if (this.status !== 'playing' || !p || p.powers.prune <= 0) return { ok: false, reason: 'No Prune left.' };
-    if (this.mode !== 'race') return { ok: false, reason: 'Prune is a Branch Race power.' };
+    if (this.mode !== 'race') return { ok: false, reason: 'Prune only works in a race.' };
     if (!n || n.isRoot) return { ok: false, reason: 'Pick a rival word to prune.' };
     if (n.owner === playerId) return { ok: false, reason: "You can't prune your own word." };
     if (n.children.length) return { ok: false, reason: 'Only unbranched tip words can be pruned.' };
@@ -470,7 +470,7 @@ export class Game extends Emitter {
     const p = this.player(playerId);
     const n = this.nodes.get(nodeId);
     if (this.status !== 'playing' || !p || p.powers.freeze <= 0) return { ok: false, reason: 'No Freeze left.' };
-    if (this.mode !== 'race') return { ok: false, reason: 'Freeze is a Branch Race power.' };
+    if (this.mode !== 'race') return { ok: false, reason: 'Freeze only works in a race.' };
     if (!n || n.owner !== playerId) return { ok: false, reason: 'Freeze one of your own words.' };
     if (n.lockedUntil > this.now()) return { ok: false, reason: 'Already frozen.' };
     p.powers.freeze -= 1;

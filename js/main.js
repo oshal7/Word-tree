@@ -1,5 +1,5 @@
 import { Game, DIFFICULTY, COMBO_MS } from './engine.js';
-import { Bot, BOT_NAMES, BOT_SKILL, PERSONAS } from './bots.js';
+import { Bot, BOT_NAMES, BOT_SKILL, PERSONAS, botNames } from './bots.js';
 import { Board } from './board.js';
 import { CHAPTERS, ALL_LEVELS, levelById, nextLevel, generatePuzzle, dailyPuzzle, todayKey, QUICK_PRESETS, WORD_LEVELS, weeklyTwist, RUN, runDifficulty } from './levels.js';
 import { getDict, hamming, matches } from './dict.js';
@@ -33,7 +33,7 @@ let TV = detectTV();
 document.body.classList.toggle('tv', TV);
 
 const COLORS = ['#5ee6a8', '#ff8fab', '#7cc8ff', '#ffb84d', '#c39bff', '#ff6b6b', '#9be15d', '#4dd6d6'];
-const MODE_LABEL = { solo: 'Solo', coop: 'Co-op Swarm', race: 'Branch Race' };
+const MODE_LABEL = { solo: 'Solo', coop: 'Team up', race: 'Race' };
 const POWER_ORDER = ['hint']; // the only power left: unlimited hints
 
 // ======================================================================
@@ -47,7 +47,7 @@ function show(id) {
   homeDemo?.stop(); howtoDemo?.stop();
   music.scene(id === 'game' ? 'game' : 'menu');
   if (id === 'home') { renderHome(); (homeDemo ||= mountDemo($('#home-demo'), { reducedMotion: () => !!store.get().reducedMotion })).play(); }
-  if (id === 'play') playStep('level');
+  if (id === 'play') playStep();
   if (id === 'modes') renderModes();
   if (id === 'settings') renderSettings();
   if (id === 'campaign') renderCampaign();
@@ -94,28 +94,25 @@ function renderStart(reshuffle = false) {
     const w = $('.play-words');
     w.classList.remove('flip'); void w.offsetWidth; w.classList.add('flip');
   }
-  for (const b of $$('#start-diff button')) b.classList.toggle('on', b.dataset.v === startState.difficulty);
+  for (const b of $$('#start-diff button')) { const on = b.dataset.v === startState.difficulty; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
   const timed = store.get().timer !== false;
   $('#start-timer').setAttribute('aria-checked', timed);
-  $('#play-meta').textContent = `${DIFFICULTY[startState.difficulty].label} · ${timed ? '⏱ ' + fmt(QUICK_PRESETS[startState.difficulty].time * 1000) : 'No timer'}`;
+  $('#play-meta').textContent = timed ? `⏱ ${fmt(QUICK_PRESETS[startState.difficulty].time * 1000)} to reach the Crown` : 'Take your time — no clock';
 }
-/** Play has two short steps: 'level' (pick Easy / Medium / Hard) then 'words' (see the pair, shuffle, Start). */
-function playStep(step) {
-  $('#screen-play').dataset.step = step;
-  $('#play-title').textContent = step === 'level' ? 'Choose a level' : 'Your words';
+/** Play is one screen: your level (remembered), the two words, Start. Two taps from Home to playing. */
+function playStep() {
+  $('#screen-play').dataset.step = 'words';
   renderStart();
-  const focus = step === 'level' ? $('#start-diff .on') : $('#start-play');
+  const focus = $('#start-play');
   if (focus && !matchMedia('(pointer: coarse)').matches) focus.focus({ preventScroll: true });
 }
-$('#play-back').addEventListener('click', () => {
-  if ($('#screen-play').dataset.step === 'words') playStep('level'); else show('home');
-});
+$('#play-back').addEventListener('click', () => show('home'));
 $('#start-shuffle').addEventListener('click', () => { sfx.unlock(); sfx.other(); haptic('light'); renderStart(true); });
 $('#start-diff').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   sfx.unlock(); haptic('light');
   startState.difficulty = b.dataset.v; store.set({ startDiff: b.dataset.v });
-  renderStart(true); playStep('words');
+  renderStart(true);
 });
 $('#start-timer').addEventListener('click', () => { store.set({ timer: store.get().timer === false }); renderStart(); });
 $('#start-play').addEventListener('click', () => { sfx.unlock(); playNow(); });
@@ -133,6 +130,18 @@ function renderHome() {
   const s = store.get();
   const d = dailyPuzzle(undefined, vocab());
   $('#daily-dot').hidden = !!s.daily[dailyKey(d)]; // a small dot until today's puzzle is solved
+  const st = dailyStreak();
+  $('#daily-streak').hidden = st < 2;
+  $('#daily-streak').textContent = `🔥${st}`;
+}
+/** Days in a row with a solved Daily Tree (any word level), counting today or — if today isn't done yet — yesterday. */
+function dailyStreak() {
+  const days = new Set(Object.keys(store.get().daily || {}).map(k => k.slice(0, 10)));
+  const day = new Date();
+  if (!days.has(todayKey(day))) day.setDate(day.getDate() - 1);
+  let n = 0;
+  while (days.has(todayKey(day))) { n++; day.setDate(day.getDate() - 1); }
+  return n;
 }
 function renderModes() {
   const s = store.get();
@@ -214,9 +223,10 @@ function renderQuick() {
     `<button class="${String(v) === String(val) ? 'on' : ''}" data-v="${v}"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
   const preset = QUICK_PRESETS[quick.difficulty];
   if (quick.mode === 'solo') quick.players = 1; else if (quick.players < 2) quick.players = 2;
+  const qn = botNames(Array.from({ length: Math.max(0, quick.players - 1) }, () => ({ skill: quick.mode === 'coop' && quick.skill === 'expert' ? 'skilled' : quick.skill })));
   $('#quick-setup').innerHTML = `
     <div class="field"><label>Mode</label>${seg('mode', [
-      ['coop', '🤝 Co-op'],
+      ['coop', '🤝 Team up'],
       ['race', '🏁 Race'],
       ['solo', '🧘 Solo']], quick.mode)}</div>
     <div class="field" id="q-vocab"></div>
@@ -226,14 +236,14 @@ function renderQuick() {
       ['hard', 'Hard']], quick.difficulty)}</div>
     <div class="field ${quick.mode === 'solo' ? 'disabled' : ''}"><label>Players <span class="hint-txt">you + ${Math.max(0, quick.players - 1)} bot${quick.players === 2 ? '' : 's'}</span></label>
       <div class="stepper"><button data-step="-1" aria-label="Fewer players">−</button><output>${quick.players}</output><button data-step="1" aria-label="More players">+</button>
-      <div class="avatars">${Array.from({ length: quick.players }, (_, i) => `<i style="background:${COLORS[i]}">${i === 0 ? '★' : BOT_NAMES[i - 1][0]}</i>`).join('')}</div></div></div>
+      <div class="avatars">${Array.from({ length: quick.players }, (_, i) => `<i style="background:${COLORS[i]}">${i === 0 ? '★' : qn[i - 1][0]}</i>`).join('')}</div></div></div>
     <div class="field ${quick.mode === 'solo' ? 'disabled' : ''}"><label>Bot skill</label>${seg('skill', Object.entries(BOT_SKILL).map(([k, v]) => [k, v.label]), quick.skill)}</div>
     <div class="field"><label>Time limit</label>${seg('minutes', [[0, `Auto (${fmt(preset.time * 1000)})`], [2, '2 min'], [3, '3 min'], [4, '4 min'], [5, '5 min']], quick.minutes)}</div>
     <details class="field custom"><summary>Custom words (optional)</summary>
       <div class="custom-row"><input id="q-root" placeholder="Root" maxlength="5" value="${esc(quick.root)}"><span>→</span><input id="q-target" placeholder="Crown" maxlength="5" value="${esc(quick.target)}"></div>
       <p class="hint-txt" id="q-custom-msg">Leave blank for a random puzzle matched to the difficulty.</p>
     </details>
-    <button class="btn big primary start-btn" id="q-start">Plant the Root ▶</button>`;
+    <button class="btn big primary start-btn" id="q-start">Start ▶</button>`;
   for (const s of $$('.seg[data-name]', $('#quick-setup'))) {
     s.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -270,7 +280,7 @@ function startQuick() {
     ? { hint: 1, leap, prune: 2, freeze: 2 }
     : { hint: 3, leap, seed: 1 };
   openIntro({
-    kind: 'quick', name: 'Quick Play', root, target, mode: quick.mode, difficulty, bots, powers,
+    kind: 'quick', name: 'Custom game', root, target, mode: quick.mode, difficulty, bots, powers,
     time: quick.minutes ? quick.minutes * 60 : preset.time,
     intro: quick.mode === 'race' ? 'First to connect the Crown wins. Build anywhere — even on rivals\' branches.' : quick.mode === 'coop' ? 'Work with your swarm to reach the Crown before time runs out.' : 'Find the Crown at your own pace — try to match par.',
   });
@@ -301,7 +311,7 @@ function startTwist() {
 function startRun() {
   const run = { index: -1, bankMs: RUN.startMs, score: 0, solved: 0, words: 0, bestCombo: 0, bridges: 0 };
   const spec = runSpec(run);
-  openIntro({ ...spec, intro: `Solve tree after tree before your time runs out. Every Crown adds ${RUN.crownBonusMs / 1000}s (more if you beat par). Stuck? Skip for −${RUN.skipCostMs / 1000}s. Trees get harder as you go.` });
+  openIntro({ ...spec, intro: `Solve tree after tree before your time runs out. Every Crown adds ${RUN.crownBonusMs / 1000}s (more on the shortest path). Stuck? Skip for −${RUN.skipCostMs / 1000}s. Trees get harder as you go.` });
 }
 function runSpec(run) {
   run.index++;
@@ -396,7 +406,7 @@ function taunt(player, kind, chance = 1) {
 // ---------- online multiplayer (rooms) ----------
 // Host-authoritative: the host's device runs the real Game; guests mirror it (js/netgame.js) and send
 // their moves as intents. Transport: peer-to-peer WebRTC rooms (js/net.js).
-const ONLINE_DIFF = { easy: 'Easy', medium: 'Moderate', hard: 'Very difficult' };
+const ONLINE_DIFF = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const PUBLIC_URL = 'https://oshal7.github.io/Word-tree/';
 let room = null; // { role: 'host'|'guest', net, lobby, me: gid, error, busy }
 const onlineCfg = { mode: 'race', difficulty: 'easy', timer: true, minutes: 3, max: 4, ...(store.get().onlineCfg || {}) };
@@ -424,7 +434,7 @@ function renderOnline() {
       <div class="room-share"><button class="btn" id="room-copy">Copy code</button><button class="btn" id="room-invite">Share invite 🔗</button></div>
       <div class="room-qr-wrap"><div class="room-qr" id="room-qr"></div><small>Scan with a phone to join</small></div>
     </div>
-    <div class="room-chips"><span>${st.mode === 'race' ? '🏁 Branch Race' : '🤝 Co-op Swarm'}</span><span>📶 ${ONLINE_DIFF[st.difficulty]}</span>
+    <div class="room-chips"><span>${st.mode === 'race' ? '🏁 Race' : '🤝 Team up'}</span><span>📶 ${ONLINE_DIFF[st.difficulty]}</span>
       <span>${WORD_LEVELS[st.vocab].icon} ${WORD_LEVELS[st.vocab].label} words</span><span>⏱ ${st.timer ? `${st.minutes} min` : 'No timer'}</span></div>
     <h4 class="room-h">Players <span>${players.length}/${st.max}</span></h4>
     <ul class="room-players">${slots.map((p, i) => p ? `<li style="--c:${COLORS[i]}"><i class="av">${p.gid === 'h' ? '👑' : esc(p.name[0])}</i>
@@ -475,7 +485,7 @@ function renderOnlineSetup(el) {
     <section class="online-card">
       <h3>Create a room</h3>
       <div class="field"><label>Mode</label>${seg('mode', [['race', '🏁 Race'], ['coop', '🤝 Co-op']], onlineCfg.mode)}</div>
-      <div class="field"><label>Difficulty</label>${seg('difficulty', [['easy', 'Easy'], ['medium', 'Moderate'], ['hard', 'Very difficult']], onlineCfg.difficulty)}</div>
+      <div class="field"><label>Difficulty</label>${seg('difficulty', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], onlineCfg.difficulty)}</div>
       <div class="field" id="on-vocab"></div>
       <div class="field"><label>Timer</label>${seg('minutes', [[0, 'No timer'], [2, '2 min'], [3, '3 min'], [5, '5 min']], onlineCfg.timer ? onlineCfg.minutes : 0)}</div>
       <div class="field"><label>Players</label>${seg('max', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], onlineCfg.max)}</div>
@@ -724,7 +734,8 @@ function renderHowTo() {
   <ul class="howto-list">
     <li><span>👆</span>Tap a letter, then a new letter</li>
     <li><span>🌳</span>Grow from any word on the tree</li>
-    <li><span>💡</span>Stuck? Tap Hint — as often as you like</li>
+    <li><span class="dots-ico">●●○</span>Dots above a word = letters already where the Crown has them</li>
+    <li><span>💡</span>Stuck? Tap Hint — it's always there (your results count them)</li>
     <li><span>📖</span>Tap a word to see its meaning</li>
   </ul>
   <button class="btn big primary" id="howto-play">Play ▶</button>`;
@@ -823,7 +834,7 @@ function partyNextTurn() {
       <h2>${t.name}' turn</h2>
       <p class="intro-text">Pass the remote to the <b>${t.name}</b>! The clock starts when you press Ready.</p>
       <div class="intro-words">${tiles(p.root, 'root')}<span class="arrow">→</span>${tiles(p.target, 'crown')}</div>
-      <div class="intro-meta"><span>🎯 Par ${par}</span><span>⏱ ${fmt(QUICK_PRESETS[party.difficulty].time * 1000)}</span></div>
+      <div class="intro-meta"><span>🎯 Best: ${par} steps</span><span>⏱ ${fmt(QUICK_PRESETS[party.difficulty].time * 1000)}</span></div>
       ${played ? partyStandings(t) : ''}
       <div class="modal-actions">
         <button class="btn ghost" id="intro-back" data-cancel>Quit party</button>
@@ -922,10 +933,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.preventDefault();
     if (screen === 'duel' && duelStep === 2) { duelStep = 1; renderDuel(); return; }
-    if (screen === 'play' && $('#screen-play').dataset.step === 'words') { playStep('level'); return; }
     show('home');
   } else if (e.key === 'Enter' && !typing && !(tag === 'BUTTON' || tag === 'SUMMARY')) {
-    const start = { quick: '#q-start', duel: '#duel-start', play: $('#screen-play').dataset.step === 'level' ? '#start-diff .on' : '#start-play' }[screen];
+    const start = { quick: '#q-start', duel: '#duel-start', play: '#start-play' }[screen];
     if (start && $(start)) { e.preventDefault(); $(start).click(); }
   }
 });
@@ -939,8 +949,8 @@ function goalsFor(spec, par) {
   const win = spec.mode === 'race' ? 'Win the race' : 'Reach the Crown';
   return `<ul class="goals">
     <li><i>★</i>${win}</li>
-    <li><i>★</i>Winning path of ${par + spec.slack} steps or fewer <small>(par ${par})</small></li>
-    <li><i>★</i>Finish within ${fmt(spec.starTime * 1000)}</li></ul>`;
+    <li><i>★</i>Reach it in ${par + spec.slack} steps or fewer <small>(best is ${par})</small></li>
+    <li><i>★</i>Solve it without a hint</li></ul>`;
 }
 
 // ---------- timer on / off ----------
@@ -952,9 +962,9 @@ function timerToggle(spec) {
   const on = timerOn(spec), locked = timerLocked(spec);
   return `<div class="timer-toggle ${on ? 'on' : ''} ${locked ? 'locked' : ''}">
     <span class="tt-ico">⏱</span>
-    <div class="tt-txt"><b>Timer</b><small id="tt-sub">${locked ? `Always on in ${spec.kind === 'run' ? 'Forest Run' : 'Blitz'}`
+    <div class="tt-txt"><b>Timer</b><small id="tt-sub">${locked ? `${spec.kind === 'run' ? 'Forest Run is a race against the clock' : 'Blitz is all about the clock'}`
       : on ? `${fmt(spec.time * 1000)} per round` : 'Off — play at your own pace'}</small></div>
-    <button class="switch" id="tt-switch" role="switch" aria-checked="${on}" aria-label="Timer" ${locked ? 'disabled' : ''}><i></i></button>
+    ${locked ? '' : `<button class="switch" id="tt-switch" role="switch" aria-checked="${on}" aria-label="Timer"><i></i></button>`}
     ${locked ? '' : '<kbd class="k">T</kbd>'}
   </div>`;
 }
@@ -974,7 +984,8 @@ function openIntro(spec) {
   const d = getDict(spec.root.length);
   const par = d.shortestPath(spec.root, spec.target).length - 1;
   const name = store.get().name;
-  const players = [{ name, color: COLORS[0], you: true }, ...spec.bots.map((b, i) => ({ name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], skill: b.skill }))];
+  const bn = botNames(spec.bots);
+  const players = [{ name, color: COLORS[0], you: true }, ...spec.bots.map((b, i) => ({ name: bn[i], color: b.color || COLORS[i + 1], skill: b.skill }))];
   openModal(`
     <div class="intro">
       <div class="intro-kicker">${spec.kind === 'campaign' ? `Level ${spec.levelIndex + 1}` : esc(spec.name)} · ${spec.kind === 'duel' ? `Best of ${spec.series.best}` : MODE_LABEL[spec.mode]} · ${DIFFICULTY[spec.difficulty].label}</div>
@@ -986,7 +997,7 @@ function openIntro(spec) {
       <div class="intro-grid">
         <div ${players.length < 2 ? 'hidden' : ''}><h4>${spec.kind === 'duel' ? 'Duelists' : spec.mode === 'race' ? 'Racers' : 'Team'}</h4><div class="intro-players">${players.map(p => `<span class="pl" style="--c:${p.color}"><i>${p.you ? '★' : esc(p.name[0])}</i>${esc(p.name)}${p.skill ? `<small>${BOT_SKILL[p.skill].label}</small>` : ''}</span>`).join('')}</div></div>
       </div>
-      <div class="intro-meta"><span>🎯 Par ${par}</span><span>${DIFFICULTY[spec.difficulty].label}</span></div>
+      <div class="intro-meta"><span>🎯 Best: ${par} steps</span><span>${DIFFICULTY[spec.difficulty].label}</span></div>
       ${timerToggle(spec)}
       <div class="modal-actions">
         <button class="btn ghost" id="intro-back" data-cancel>Back <kbd class="k">Esc</kbd></button>
@@ -1033,8 +1044,9 @@ function startRound(spec) {
   const netPlayers = spec.online ? spec.online.players.map((p, i) => ({
     id: p.gid === (room?.me || 'h') ? 'you' : p.gid, name: p.name, color: COLORS[i], isBot: false, online: true, powers: { ...HINTS },
   })) : null;
+  const bn = botNames(spec.bots);
   const botPlayers = netPlayers ? [] : spec.bots.map((b, i) => ({
-    id: `bot${i}`, name: b.name || BOT_NAMES[i], color: b.color || COLORS[i + 1], isBot: true, skill: b.skill,
+    id: `bot${i}`, name: bn[i], color: b.color || COLORS[i + 1], isBot: true, skill: b.skill,
     powers: {},
   }));
   const game = new Game({
@@ -1054,18 +1066,20 @@ function startRound(spec) {
     ? `Room ${spec.online.code} · ${spec.mode === 'race' ? 'Race' : 'Co-op'} · ${ONLINE_DIFF[spec.difficulty]}`
     : spec.kind === 'run'
     ? `Forest Run · Tree ${spec.run.index + 1} · ${spec.run.solved} solved`
-    : spec.kind === 'twist' ? `${spec.name} · Par ${game.par}`
+    : spec.kind === 'twist' ? `${spec.name} · Best ${game.par}`
     : spec.kind === 'duel'
-    ? `Round ${spec.series.round} · ${spec.series.you}–${spec.series.bot} vs ${spec.bots[0].name} · Par ${game.par}`
-    : spec.kind === 'party' ? `🎉 ${spec.player.name} · Round ${party.round + 1}/${party.turns} · Par ${game.par}`
-    : spec.kind === 'start' ? `${DIFFICULTY[spec.difficulty]?.label || spec.difficulty} · Par ${game.par}`
-    : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Par ${game.par}`;
+    ? `Round ${spec.series.round} · ${spec.series.you}–${spec.series.bot} vs ${spec.bots[0].name} · Best ${game.par}`
+    : spec.kind === 'party' ? `🎉 ${spec.player.name} · Round ${party.round + 1}/${party.turns} · Best ${game.par}`
+    : spec.kind === 'start' ? `${DIFFICULTY[spec.difficulty]?.label || spec.difficulty} · Best ${game.par} steps`
+    : `${MODE_LABEL[spec.mode]} · ${WORD_LEVELS[game.vocabLevel].icon} ${WORD_LEVELS[game.vocabLevel].label} · Best ${game.par}`;
   $('#feed').innerHTML = '';
   $('#ticker').innerHTML = '';
   $('#timebar').hidden = !game.timed;
   if (!game.timed) $('#hud-meta').textContent += ' · No timer';
   $('#screen-game').dataset.mode = spec.mode;
   $('#screen-game').classList.toggle('no-warmth', !game.showWarmth());
+  // Solo: there are no other players and the activity list only repeats your own moves — keep the board clean.
+  $('#screen-game').classList.toggle('solo', game.players.length === 1);
   $('#side').classList.toggle('collapsed', TV || window.innerWidth < 900);
 
   r.board = new Board($('#board'), game, {
@@ -1113,7 +1127,8 @@ function boardInsets() {
   const dock = $('#dock');
   const bottom = dock.offsetParent ? scr.getBoundingClientRect().bottom - dock.getBoundingClientRect().top + 4 : 8;
   const side = $('#side');
-  const right = side.classList.contains('collapsed') ? 8 : side.getBoundingClientRect().width + 16;
+  // On a phone the panel floats over the board while open; only a wide screen sets room aside for it.
+  const right = scr.classList.contains('solo') || side.classList.contains('collapsed') || innerWidth < 900 ? 8 : side.getBoundingClientRect().width + 16;
   // TV (landscape): the dock is a column on the right, so the tree uses the full height on the left.
   if (TV && innerWidth > innerHeight) return { top, bottom: 12, left: 12, right: scr.getBoundingClientRect().right - dock.getBoundingClientRect().left + 12 };
   return { top, bottom, left: 8, right };
@@ -1161,8 +1176,10 @@ function loop(t) {
 function driveMusic(r, remMs) {
   const g = r.game;
   if (g.status !== 'playing') return;
-  const start = g.targetDist.get(g.root) || 1;
-  const progress = Math.max(0, Math.min(1, 1 - g.bestDist / start));
+  // Follows the warmest word on the tree (letters in place), which anyone can see — never the hidden distance.
+  let best = 0, base = g.warmth(g.root);
+  for (const n of g.nodes.values()) if (!n.isTarget) best = Math.max(best, g.warmth(n.word));
+  const progress = Math.max(0, Math.min(1, (best - base) / Math.max(1, g.len - 1 - base)));
   music.drive({ progress, rush: g.bestDist <= 1 || remMs < 30000 });
 }
 
@@ -1179,13 +1196,13 @@ function endRoundCleanup() {
 }
 
 // ---------- delights ----------
-const WARMER = ['Warmer!', 'Closer!', 'Good move!', 'Nice one!', 'Getting there!'];
+const WARMER = ['Warmer!', 'Letter in place!', 'Getting warm!', 'Nice one!', 'Good move!'];
 const OOPS = ['Hmm —', 'Not quite —', 'Oops —'];
 const NEUTRAL = ['Nice!', 'Neat!', 'Ooh!', 'Good find!', 'Sneaky!'];
 /** Your word just grew: a note that rises as you close in, and a little cheer above the word. */
 function cheer(r, node, parent) {
   const g = r.game;
-  const d = g.targetDist.get(node.word), pd = g.targetDist.get(parent.word);
+  const d = g.targetDist.get(node.word);
   r.cheers = (r.cheers || 0) + 1;
   haptic('light');
   if (d === 0) { sfx.place(1); return; } // the Crown itself — the win celebration takes over
@@ -1195,13 +1212,15 @@ function cheer(r, node, parent) {
     r.board.praise(node.id, NEUTRAL[(r.cheers - 1) % NEUTRAL.length]);
     return;
   }
-  const start = Math.max(2, g.targetDist.get(g.root) || 2);
-  sfx.place(Math.max(0, Math.min(1, 1 - (d - 1) / (start - 1))));
+  // Feedback follows what the dots show — letters already in the Crown's spot — not the hidden shortest
+  // path. Otherwise "Warmer!" becomes an oracle you can brute-force by trying letters until it cheers.
+  const w = g.warmth(node.word), pw = g.warmth(parent.word);
+  sfx.place(w / g.len);
   if (d === 1) {
     r.board.praise(node.id, 'One away! 🔥', { color: '#ffd76a', big: true });
     r.oneAwayAt = performance.now();
     setTimeout(() => sfx.oneAway(), 140);
-  } else if (pd != null && d < pd) {
+  } else if (w > pw) {
     r.warmer = (r.warmer || 0) + 1;
     r.board.praise(node.id, WARMER[(r.warmer - 1) % WARMER.length], { color: '#9be15d' });
   } else {
@@ -1352,7 +1371,7 @@ function renderPlayers() {
     <li style="--c:${p.color}" class="${p.id === 'you' ? 'you' : ''}">
       <i class="av">${p.id === 'you' ? '★' : esc(p.name[0])}</i>
       <span class="pn">${esc(p.name)}${p.isBot ? `<small>${BOT_SKILL[p.skill]?.label || 'bot'}</small>` : `<small>${p.id === 'you' ? 'you' : 'online'}</small>`}</span>
-      <span class="ps"><b>${p.score}</b> pts · ${p.placed} words${g.showWarmth() ? `<span class="pips-txt" title="Best warmth">${'●'.repeat(p.bestWarmth)}${'○'.repeat(g.len - p.bestWarmth)}</span>` : ''}</span>
+      <span class="ps"><b>${p.placed}</b> word${p.placed === 1 ? '' : 's'}${g.showWarmth() ? `<span class="pips-txt" title="Best warmth">${'●'.repeat(p.bestWarmth)}${'○'.repeat(g.len - p.bestWarmth)}</span>` : ''}</span>
     </li>`).join('');
   // Compact avatar strip in the header (phones): who's playing and how many words each.
   $('.puzzle-title').classList.toggle('multi', g.players.length > 1);
@@ -1673,7 +1692,7 @@ function focusTile(i) {
 function homeFor(root) {
   if (root.id === 'modal-body') return $('[data-primary]', root) || $('button', root);
   if (root.id === 'screen-game') return $('#tiles .tile.pick') || $('#tiles .tile');
-  if (root.id === 'screen-play') return $('#screen-play').dataset.step === 'level' ? $('#start-diff .on') : $('#start-play');
+  if (root.id === 'screen-play') return $('#start-play');
   return $('[data-primary], .menu-play, .btn.primary:not([disabled]), .on', root);
 }
 const navScope = () => (!$('#modal').hidden ? $('#modal-body') : $(`#screen-${document.body.dataset.screen}`));
@@ -1840,6 +1859,7 @@ function finishRound() {
   const r = round;
   if (r.ended) return;
   r.ended = true;
+  r.swapPos = null; r.typed = '';
   setTargeting(null);
   select(null);
   updateInput();
@@ -1860,7 +1880,7 @@ function finishRound() {
 
   let stars = 0, starList = '';
   if (spec.kind === 'campaign') {
-    const goals = [youWon, youWon && steps <= g.par + spec.slack, youWon && timeMs <= spec.starTime * 1000];
+    const goals = [youWon, youWon && steps <= g.par + spec.slack, youWon && !r.hints];
     stars = goals.filter(Boolean).length;
     if (stars) store.levelResult(spec.id, stars, timeMs);
     starList = `<div class="stars-big">${goals.map((ok, i) => `<i class="${ok ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.25}s">★</i>`).join('')}</div>`;
@@ -1886,8 +1906,10 @@ function finishRound() {
     const dk = dailyKey(spec.daily);
     const prev = s.daily[dk];
     if (!prev || steps < prev.steps || (steps === prev.steps && timeMs < prev.time)) { s.daily[dk] = { steps, time: timeMs, par: g.par }; store.save(); }
+    const streak = dailyStreak();
+    if (streak >= 2) starList += `<p class="streak-msg">🔥 ${streak}-day streak — see you tomorrow!</p>`;
     const heat = g.winPath.slice(1).map(n => ['⬜', '🟫', '🟧', '🟨', '🟩', '🟩'][Math.round(matches(n.word, g.target) / g.len * 4)]).join('');
-    shareText = `Word Tree #${spec.daily.number}${spec.daily.vocab === 'everyday' ? '' : ` (${WORD_LEVELS[spec.daily.vocab].label})`} 🌳\n${up(g.root)} → ${up(g.target)}\n${heat}\n${steps} steps (par ${g.par}) · ⏱ ${fmt(timeMs)}`;
+    shareText = `Word Tree #${spec.daily.number}${spec.daily.vocab === 'everyday' ? '' : ` (${WORD_LEVELS[spec.daily.vocab].label})`} 🌳\n${up(g.root)} → ${up(g.target)}\n${heat}\n${steps} steps (best ${g.par}) · ${r.hints ? `💡${r.hints}` : 'no hints'} · ⏱ ${fmt(timeMs)}${streak >= 2 ? `\n🔥 ${streak}-day streak` : ''}`;
   }
 
   const title = youWon ? (g.mode === 'race' ? 'You won the race!' : 'Crown reached!')
@@ -1957,11 +1979,11 @@ function finishRound() {
       ${starList}${duelHtml}
       <div class="res-stats3">
         <div><small>Time</small><b>${fmt(timeMs)}</b></div>
-        <div><small>${won ? 'Steps' : 'Closest'}</small><b>${won ? steps : `${yourNodes ? g.targetDist.get(yourNodes.at(-1).word) ?? '–' : '–'} away`}</b></div>
-        <div><small>Shortest</small><b>${g.par}</b></div>
+        <div><small>${won ? 'Steps' : 'Closest'}</small><b>${won ? steps : `${yourNodes ? g.targetDist.get(yourNodes.at(-1).word) ?? '–' : '–'} away`}</b><em>${won ? (perfect ? 'best possible ✓' : `best is ${g.par}`) : `best path ${g.par}`}</em></div>
+        <div><small>Hints</small><b>${r.hints || 0}</b><em>${r.hints ? 'used' : youWon ? 'all on your own ✨' : ''}</em></div>
       </div>
       ${yourNodes ? `<section class="res-words">
-        <h4>${pathLabel}${perfect ? ' <em class="perfect">✓ shortest!</em>' : ''}</h4>
+        <h4>${pathLabel}</h4>
         <div class="chain">${chain(yourNodes)}</div>
         <div class="res-meaning" hidden></div>
       </section>` : ''}
@@ -1990,10 +2012,15 @@ function finishRound() {
         panel.hidden = false; wireMeaning(panel); fillMeaning(panel, b.dataset.word);
       });
     }
-    if (primary.id !== 'r-share' && spec.kind !== 'online') autoAdvance($('#' + primary.id));
     if (spec.kind === 'online' && room?.role === 'guest') $('.res-actions').insertAdjacentHTML('afterend', '<p class="muted res-wait">The host starts the next round — you\'ll join automatically.</p>');
   };
-  setTimeout(r.showResults, won ? 1400 : 900);
+  // Let the moment land: the path lights up, leaves burst and the sting plays before the card covers the tree.
+  // Any tap or key shows the results sooner.
+  const reveal = () => { skipOff(); if (r.resultsShown || round !== r) return; r.resultsShown = true; r.showResults(); };
+  const skip = (e) => { if (!$('#modal').hidden) return; e.preventDefault?.(); reveal(); };
+  const skipOff = () => { $('#screen-game').removeEventListener('pointerdown', skip, true); window.removeEventListener('keydown', skip, true); };
+  setTimeout(() => { $('#screen-game').addEventListener('pointerdown', skip, true); window.addEventListener('keydown', skip, true); }, 350);
+  setTimeout(reveal, youWon ? 2600 : won ? 1600 : 1100);
 }
 
 /**

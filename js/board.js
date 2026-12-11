@@ -164,17 +164,26 @@ export class Board {
   praise(nodeId, text, { color = '#bdf5c8', big = false } = {}) {
     const v = this.views.get(nodeId);
     if (!v) return;
-    // Lives inside the word's own group, so it rides along when the tree re-lays out.
-    const t = el('text', { x: 0, y: -CARD_H / 2 - 16, class: 'praise' + (big ? ' big' : '') + (this.reducedMotion ? ' still' : '') }, v.g);
+    // One cheer at a time, drawn on the top layer on a dark pill (readable even over a neighbouring card),
+    // and it follows its word while the tree re-lays out (see frame()).
+    for (const old of this.praises || []) old.g.remove();
+    const g = el('g', { class: 'praise-wrap', transform: `translate(${v.x} ${v.y})` }, this.gFx);
+    const inner = el('g', { class: 'praise' + (big ? ' big' : '') + (this.reducedMotion ? ' still' : '') }, g);
+    const w = text.length * (big ? 11.5 : 9) + 22, h = big ? 30 : 24, y = -CARD_H / 2 - h / 2 - 12;
+    el('rect', { x: -w / 2, y: y - h / 2, width: w, height: h, rx: h / 2, class: 'praise-bg' }, inner);
+    const t = el('text', { x: 0, y: y + (big ? 7 : 5.5), class: 'praise-txt' }, inner);
     t.style.fill = color;
     t.textContent = text;
-    setTimeout(() => t.remove(), big ? 1900 : 1400);
+    const entry = { g, id: nodeId };
+    this.praises = [entry];
+    setTimeout(() => { g.remove(); this.praises = (this.praises || []).filter(e => e !== entry); }, big ? 1900 : 1400);
   }
   /** Crown reached: leaves and sparkles burst out of the winning word. */
   celebrate(nodeId) {
     const v = this.views.get(nodeId);
     if (!v) return;
-    for (const old of this.world.querySelectorAll('.praise')) old.remove();
+    for (const old of this.praises || []) old.g.remove();
+    this.praises = [];
     const g = el('g', { class: 'celebrate' }, v.g);
     el('circle', { r: this.nodeW * 0.55, class: 'ring' }, g);
     if (!this.reducedMotion) {
@@ -274,7 +283,7 @@ export class Board {
     const w = Math.max(100, r.width - ins.left - ins.right - pad * 2);
     const h = Math.max(100, r.height - ins.top - ins.bottom - pad * 2);
     const bw = box.maxX - box.minX, bh = box.maxY - box.minY;
-    const fitK = Math.max(0.12, Math.min(1.35, w / bw, h / bh));
+    const fitK = Math.max(0.12, Math.min(1.5, w / bw, h / bh));
     // Calm camera: zoom out as soon as the tree no longer fits, but only zoom back in when there's
     // lots of spare room. Small growth just pans, so the board doesn't keep breathing in and out.
     let k = fitK;
@@ -324,6 +333,10 @@ export class Board {
     const ac = this.reducedMotion ? 1 : 1 - Math.pow(0.004, dt / 1000);
     // Resume auto-follow a while after the player stops panning/zooming by hand.
     if (!this.autoFit && this.lastManual && performance.now() - this.lastManual > 5000) { this.lastManual = 0; this.setAutoFit(true); }
+    for (const pr of this.praises || []) {
+      const pv = this.views.get(pr.id);
+      if (pv) pr.g.setAttribute('transform', `translate(${pv.x.toFixed(1)} ${pv.y.toFixed(1)})`);
+    }
     for (const v of this.views.values()) {
       v.x = lerp(v.x, v.tx, a); v.y = lerp(v.y, v.ty, a);
       v.g.setAttribute('transform', `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)})`);
@@ -447,7 +460,8 @@ export class Board {
     const vw = Math.max(200, r.width - ins.left - ins.right), vh = Math.max(200, r.height - ins.top - ins.bottom);
     // Try both orientations (and several stack heights) and keep whichever shows words largest.
     // Strong stickiness: the tree only flips orientation when the other is clearly better.
-    if (this.horiz === undefined) this.horiz = vh > vw * 1.15;
+    // Start growing upward toward the Crown; switch to sideways only once the tree is clearly too wide for that.
+    if (this.horiz === undefined) this.horiz = false;
     let best = null;
     // forceOrient: 'v' | 'h' pins the orientation (used for marketing captures).
     for (const horiz of this.forceOrient ? [this.forceOrient === 'h'] : [false, true]) {
@@ -457,7 +471,7 @@ export class Board {
         const bh = L.maxY - L.minY + (horiz ? CARD_H + 40 : LEVEL_H * 1.6 + CARD_H);
         const k = Math.min(vw / bw, vh / bh);
         L.rows = rows; L.horiz = horiz;
-        L.score = Math.min(k, 1.1)
+        L.score = Math.min(k, 1.5) // same ceiling as the camera, so small trees pick the layout with bigger words
           * (rows === this.stackRows && horiz === this.horiz ? 1.05 : 1)  // less jitter
           * (horiz === this.horiz ? 1.3 : 1)                               // don't flip lightly
           * (1 - 0.01 * rows);                                             // prefer fewer stacks
@@ -502,7 +516,8 @@ export class Board {
     for (const sv of this.seedViews.values()) add(sv.tx, sv.ty, this.nodeW / 2 + 40, CARD_H / 2 + 26);
     if (!this.crown.g.classList.contains('hidden')) add(this.crown.tx, this.crown.ty, this.nodeW / 2 + 20, CARD_H / 2 + 40);
     // Keep a sensible minimum frame so a tiny tree isn't zoomed in absurdly.
-    const minW = this.nodeW * 4, minH = LEVEL_H * 2.6;
+    // Small trees zoom in (cards stay big enough to read and tap on a phone), but not absurdly.
+    const minW = this.nodeW * 2.8, minH = LEVEL_H * 2.2;
     if (maxX - minX < minW) { const c = (minX + maxX) / 2; minX = c - minW / 2; maxX = c + minW / 2; }
     if (maxY - minY < minH) { const c = (minY + maxY) / 2; minY = c - minH / 2; maxY = c + minH / 2; }
     return { minX, maxX, minY, maxY };

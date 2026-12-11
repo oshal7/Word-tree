@@ -39,7 +39,7 @@ Install it on a TV (no Play Store needed):
 On the TV: arrows move, **OK** presses, **Back** steps back (clears a picked letter → closes the meaning card → pauses). In a round: pick a letter tile → the keyboard opens on that letter → pick the new letter; **←** from the letters jumps to the tree, where OK picks the word to grow from. 💡 Hint twice puts the focus right on the answer key.
 
 Playing together on a TV:
-- **🎉 Party** (menu → Party, or More modes): 2–6 teams take turns on one screen, passing the remote. Each team gets its own puzzle with the same par; time + 10 s per hint counts, and the lowest total wins.
+- **🎉 Party** (menu → Party, or More modes): 2–6 teams take turns on one screen, passing the remote. Each team gets its own puzzle with the same shortest-path length; time + 10 s per hint counts, and the lowest total wins.
 - **👥 Friends**: create a room on the TV and everyone scans the QR code with their phone to play on their own device while the tree grows on the big screen.
 
 The web version switches to the TV layout automatically on TV browsers; *Settings → 📺 TV & remote layout* (or `?tv=1`) turns it on or off by hand.
@@ -78,15 +78,15 @@ See **[marketing/README.md](marketing/README.md)**.
 - Type a word that changes **exactly one letter, in the same position**, of **any** word on the tree (`HARM → HARD`, `HARM → FARM`).
 - It must be a real English word of the same length. No anagrams and no repeated words.
 - Any word can have many children, so the tree branches in parallel. Jump to another word whenever a branch stalls.
-- The round ends the moment someone attaches the Crown word. The winning path lights up from Root to Crown and is compared with the shortest possible path (par).
+- The round ends the moment someone attaches the Crown word. The winning path lights up from Root to Crown and is compared with the shortest possible path.
 
 ### Modes
 | Mode | Goal |
 |---|---|
-| 🤝 **Co-op Swarm** | Everyone shares one tree and beats the countdown together. |
-| 🏁 **Branch Race** | Same canvas, colour-coded words. First to the Crown wins. You can hijack a rival's warm branch. If time runs out, the closest branch wins. |
+| 🤝 **Team up** | Everyone shares one tree and beats the countdown together. |
+| 🏁 **Race** | Same canvas, colour-coded words. First to the Crown wins. You can hijack a rival's warm branch. If time runs out, the closest branch wins. |
 | ⚔️ **Bot Duel** | 1-on-1 against a bot you choose (Pip · Juno · Ravi · Odile, Sprout → Expert) on one tree with a round timer. Single round, best of 3 or best of 5; every round is a fresh puzzle and your win/loss record is kept per opponent. |
-| 🧘 **Solo** | Just you, the clock and par. |
+| 🧘 **Solo** | Just you and the words (the timer is off unless you switch it on). |
 
 ### Feedback on the board
 - **Warmth**: dots above each word count letters already in the Crown's position; warmer words glow orange. Matching letters are underlined.
@@ -106,7 +106,7 @@ Limits: everyone needs an internet connection. Some strict networks (certain mob
 Every round is timed by default. On the "Ready?" screen before a round, switch the **Timer** off to play at your own pace (press `T` on a keyboard). In Bot Duel, choose **No timer**. The round then lasts until someone reaches the Crown, and the choice is remembered. Forest Run and the Blitz twist are always timed because they're built around the clock.
 
 ### Results
-Kept to what matters: your **time**, **your path** (Root → Crown) and the **shortest path**, with a ✓ when yours was the shortest. Tap any word for its meaning. (There are no points, combos or fruit: the game is about the words.)
+Kept to what matters: your **time**, your **steps** next to the best possible, and how many **hints** you used, then **your path** (Root → Crown) and the **shortest path**. Tap any word for its meaning. Results wait for you (no auto-advance, except in Forest Run), and the finished tree gets a couple of seconds to celebrate before the card appears; tap to skip. (There are no points, combos or fruit: the game is about the words.)
 
 ### More modes
 - **🌲 Forest Run**: endless; every Crown adds time to your bank, and trees get harder; skip for −15s.
@@ -114,7 +114,7 @@ Kept to what matters: your **time**, **your path** (Root → Crown) and the **sh
 - **Bot personalities**: Juno steals branches, Odile is sharp, Ravi is fast, Pip is sleepy. They taunt you in the ticker.
 
 ### Hints (unlimited)
-There are no special powers, just **💡 Hint**, as often as you like (key `1`):
+There are no special powers, just **💡 Hint**, always available (key `1`). Results count how many you used, and a Campaign level's third star needs a hint-free solve:
 1. First tap: selects the best word to grow from and lights up **the letter to change**.
 2. Second tap: also lights up **the new letter** on the keyboard.
 
@@ -167,7 +167,7 @@ Designed phone-first: during a round the system keyboard never opens, so the tre
 
 ## Content
 
-- **Campaign**: 30 handcrafted levels in 3 chapters (Seedling → Sapling → Ancient Grove). Each level teaches one idea (warmth, hints, co-op, racing) and has 3 stars: reach the Crown, finish within *par + slack* steps, and beat the clock.
+- **Campaign**: 30 handcrafted levels in 3 chapters (Seedling → Sapling → Ancient Grove). Each level teaches one idea (warmth, hints, co-op, racing) and has 3 stars: reach the Crown, finish within the best path + a little slack, and solve it without a hint.
 - **Daily Tree**: the same seeded puzzle for everyone each day, with a shareable emoji result.
 - **Quick Play**: pick a mode, difficulty, 1–8 players, bot skill and time limit, or enter your own Root/Crown pair.
 
