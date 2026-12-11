@@ -366,9 +366,12 @@ kbd {
 .node.locked .lock-badge { display: block; }
 .node.locked .card { stroke-dasharray: 5 4; stroke: var(--sky); }
 .node:hover .ring { stroke: rgba(255, 255, 255, .35); }
-.node.selected .ring { stroke: var(--mint); stroke-width: 3.5; }
-.node.cand .ring { stroke: rgba(94, 230, 168, .7); stroke-dasharray: 6 5; animation: dash 1s linear infinite; }
+/* The word you're growing from: a bright halo that reads against any owner colour (yours is mint too). */
+.node.selected .ring { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 5px rgba(94, 230, 168, .95)) drop-shadow(0 0 12px rgba(94, 230, 168, .6)); animation: selBreathe 2.4s ease-in-out infinite; }
+.node.selected .card { stroke-width: 3.5; }
+.node.cand .ring { stroke: rgba(255, 255, 255, .75); stroke-dasharray: 6 5; animation: dash 1s linear infinite; }
 .node.selected.cand .ring { stroke-dasharray: none; }
+.node.selected.fresh .ring { stroke: #fff; animation: selBreathe 2.4s ease-in-out infinite; }
 .score-pop { font-family: var(--display); font-weight: 700; font-size: 15px; text-anchor: middle; paint-order: stroke; stroke: rgba(8, 20, 17, .85); stroke-width: 4px; animation: floatUp 1.4s ease-out forwards; pointer-events: none; }
 .score-pop.big { font-size: 20px; }
 .bridge-fx .burst { fill: none; stroke: var(--gold); stroke-width: 4; animation: burst .9s ease-out forwards; transform-box: fill-box; transform-origin: center; }
@@ -383,9 +386,12 @@ kbd {
 .board.tension-1 .crown .card { stroke-width: 5; filter: drop-shadow(0 0 10px rgba(255, 215, 106, .9)); }
 .node.fogged .letter, .node.fogged .pips { opacity: .06; transition: opacity 1.2s; }
 .node.fogged .card { fill: rgba(246, 239, 226, .25); }
-.node.fresh .ring { stroke: var(--owner); stroke-width: 4; animation: freshFade 2.6s ease-out forwards; }
+.node.fresh .ring { stroke: var(--owner); stroke-width: 3; animation: freshFade 1.6s ease-out forwards; }
 .node.hint .ring { stroke: var(--gold); stroke-width: 4; animation: hintPulse 1s ease-in-out infinite; }
-.node.dead { opacity: .38; filter: grayscale(.8); }
+/* Full: every one-letter change of this word is already on the tree. Still part of your tree, so it stays
+   readable; a dashed edge and a quieter card say "nothing more grows here". */
+.node.dead .card { fill: color-mix(in srgb, var(--card), #7d8c85 15%); stroke-dasharray: 5 4; }
+.node.dead .letter:not(.chg) { fill: #4a4038; }
 .node.dead .glow { display: none; }
 .node.born { animation: pop .45s cubic-bezier(.3, 1.7, .5, 1); transform-box: fill-box; transform-origin: center; }
 .node.leaving { opacity: 0; transition: opacity .4s; }
@@ -694,7 +700,8 @@ kbd.k { margin-left: 2px; background: rgba(0, 0, 0, .15); border-color: rgba(0, 
 @keyframes countPop { from { transform: scale(1.8); opacity: 0; } 40% { opacity: 1; } }
 @keyframes starIn { from { transform: scale(0) rotate(-40deg); opacity: 0; } }
 @keyframes caret { 50% { border-color: transparent; } }
-@keyframes freshFade { 0% { stroke-opacity: 1; stroke-width: 7; } 100% { stroke-opacity: 0; stroke-width: 3; } }
+@keyframes freshFade { 0% { stroke-opacity: .85; stroke-width: 5; } 100% { stroke-opacity: 0; stroke-width: 2; } }
+@keyframes selBreathe { 50% { stroke-opacity: .7; } }
 @keyframes burst { from { opacity: 1; scale: .4; } to { opacity: 0; scale: 1.8; } }
 @keyframes bridgeUp { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 25% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 @keyframes fruitBob { 50% { scale: 1.12; } }
@@ -707,7 +714,7 @@ kbd.k { margin-left: 2px; background: rgba(0, 0, 0, .15); border-color: rgba(0, 
 
 .reduced-motion *, .reduced-motion *::before, .reduced-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 @media (prefers-reduced-motion: reduce) {
-  .node.born, .edge.win, .node.cand .ring { animation: none; }
+  .node.born, .edge.win, .node.cand .ring, .node.selected .ring { animation: none; }
   .praise { animation: none !important; }
   .celebrate .bit { display: none; }
 }

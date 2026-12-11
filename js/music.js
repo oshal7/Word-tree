@@ -11,7 +11,8 @@ import { audioContext } from './audio.js';
 const LAYERS = ['menu', 'bed', 'groove', 'melody', 'rush'];
 const LOOP = 1628308 / 44100; // seconds (16 bars at 104 BPM) — must match make-music.py
 const PRE = 0.5;   // pre-roll in each file
-const VOLUME = 0.5; // music sits under the sound effects
+const VOLUME = 0.25; // background: quiet enough to think over
+const GAME_VOLUME = 0.85; // a touch quieter again while you're solving
 const SCENES = {
   menu: { menu: 1, bed: 0, groove: 0, melody: 0, rush: 0 },
   game: { menu: 0, bed: 1, groove: 1, melody: 0, rush: 0 },
@@ -63,7 +64,7 @@ function apply(fade = 1.2) {
     const v = scene === 'game' && (k === 'melody' || k === 'rush') ? drive[k] : want[k];
     gains[k].gain.setTargetAtTime(v, t, fade / 3);
   }
-  const vol = enabled() ? VOLUME * (ducked ? 0.35 : 1) * (dipped ? 0.3 : 1) : 0;
+  const vol = enabled() ? VOLUME * (scene === 'game' ? GAME_VOLUME : 1) * (ducked ? 0.35 : 1) * (dipped ? 0.3 : 1) : 0;
   master.gain.setTargetAtTime(vol, t, fade / 3);
 }
 
@@ -83,7 +84,7 @@ export const music = {
   /** In game: how close the tree is (0..1) and whether it's the final stretch. */
   drive({ progress = 0, rush = false }) {
     const melody = progress > 0 ? 0.6 + 0.4 * progress : 0;
-    const r = rush ? 1 : 0;
+    const r = rush ? 0.75 : 0; // the final-stretch layer lifts the energy without shouting
     if (Math.abs(melody - drive.melody) < 0.04 && r === drive.rush) return;
     drive = { melody, rush: r };
     apply(2);

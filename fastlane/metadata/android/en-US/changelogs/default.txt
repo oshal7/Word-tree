@@ -1,7 +1,7 @@
-🦊 New soundtrack: "Curious Fox"
-• A playful detective theme that follows your game: the melody joins as you close in, and it hurries for the final stretch
-• New sound effects: each word rings a note that climbs as you get warmer
-• Little cheers on the board: "Warmer!", "One away! 🔥"
-• A burst of leaves when you reach the Crown
-• Gentler sound for mistakes
-• Android TV, Party mode, unlimited hints and offline play
+🦊 Curious Fox, now easier on the ears
+• Music and sound effects are softer, so you can think
+• The word you're growing from now glows clearly
+• Words with no moves left stay readable (dashed edge) instead of greying out
+• Fixed: the ✕ on a word's meaning now closes it, and "More" works
+• Each word rings a note that climbs as you get warmer, plus little cheers
+• Android TV, Party mode, unlimited hints, offline play

@@ -1405,19 +1405,21 @@ async function meaningHtml(word, shown = 2) {
 }
 function wireMeaning(el) {
   el.onclick = (ev) => {
+    if (ev.target.closest('.wc-close')) { hideMeaning(); return; }
     const say = ev.target.closest('[data-say]'); if (say) { speak(say.dataset.say); return; }
-    const link = ev.target.closest('[data-word]'); if (link) { fillMeaning(el, link.dataset.word); return; }
+    // Only the "form of …" links: the card itself also carries data-word (the word it shows).
+    const link = ev.target.closest('.wc-link[data-word]'); if (link) { fillMeaning(el, link.dataset.word); return; }
     if (ev.target.closest('.wc-more')) { el.classList.add('show-more'); ev.target.closest('.wc-more').remove(); }
-    if (ev.target.closest('.wc-close')) hideMeaning();
   };
 }
 async function fillMeaning(el, word) {
   el.classList.remove('show-more');
   el.dataset.word = word;
-  el.innerHTML = `<div class="wc-head"><b class="wc-word">${up(word)}</b></div><p class="wc-none">Looking it up…</p>`;
+  const close = el.id === 'word-card' ? '<button class="icon-btn sm wc-close" aria-label="Close meaning">✕</button>' : '';
+  el.innerHTML = `<div class="wc-head"><b class="wc-word">${up(word)}</b></div><p class="wc-none">Looking it up…</p>` + close;
   const html = await meaningHtml(word, el.id === 'word-card' ? 1 : 2);
   if (el.dataset.word !== word) return; // a newer lookup replaced this one
-  el.innerHTML = html + (el.id === 'word-card' ? '<button class="icon-btn sm wc-close" aria-label="Close meaning">✕</button>' : '');
+  el.innerHTML = html + close;
 }
 /** In-game card above the tiles. Doesn't pause the round; closes on ✕, Esc, or your next word. */
 function showMeaning(word) {
@@ -1608,7 +1610,7 @@ function updateInput() {
     if (!sel) { status('Tap a word on the tree to build from it.'); return; }
     const open = g.openMoves(sel.word).length;
     if (!g.canBuildOn('you', sel)) { status(`❄ <b>${up(sel.word)}</b> is frozen — tap another word`, 'bad'); return; }
-    if (!open) { status(`<b>${up(sel.word)}</b> is a dead end — tap another word`, 'bad'); return; }
+    if (!open) { status(`<b>${up(sel.word)}</b> is full — every one-letter change is already on the tree. Tap another word`, 'bad'); return; }
     if (leap) { status('<b class="gold">⤴ Leap armed</b> — type a word that changes two letters'); return; }
     if (h) {
       status(h.letter ? `💡 Make <b class="gold">${up(h.word)}</b> — tap <b>${up(h.word[h.pos])}</b>`

@@ -255,7 +255,8 @@ export class Board {
     this.winSet = new Set(path.map(n => n.id));
     for (const [id, v] of this.views) v.g.classList.toggle('win', this.winSet.has(id));
     for (const [id, e] of this.edges) e.classList.toggle('win', this.winSet.has(id));
-    this.svg.classList.add(timeout ? 'ended' : 'won');
+    // Fade the rest of the tree only when there's a path to show; a plain time-out keeps the tree as it was.
+    if (path.length) this.svg.classList.add(timeout ? 'ended' : 'won');
     for (const c of this.cursors.values()) c.g.classList.add('idle');
     this.crown.g.classList.toggle('hidden', !timeout);
     this.relayout();

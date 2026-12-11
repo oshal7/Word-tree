@@ -3,11 +3,15 @@
 import { store } from './storage.js';
 
 let ctx = null;
+// Every effect goes through one quiet bus: present, but never louder than your own thinking.
+const SFX_VOLUME = 0.6;
+let out = null;
 function ac() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     ctx = new C();
+    out = ctx.createGain(); out.gain.value = SFX_VOLUME; out.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -27,7 +31,7 @@ function tone(freq, { dur = 0.12, type = 'sine', vol = 0.18, delay = 0, slide = 
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(a.destination);
+  o.connect(g).connect(out);
   o.start(t); o.stop(t + dur + 0.05);
 }
 
@@ -54,7 +58,7 @@ function sample(name, vol = 1) {
   if (!a || !b) return false;
   const src = a.createBufferSource(), g = a.createGain();
   src.buffer = b; g.gain.value = vol;
-  src.connect(g).connect(a.destination);
+  src.connect(g).connect(out);
   src.start();
   return true;
 }
